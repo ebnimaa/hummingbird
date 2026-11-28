@@ -1,0 +1,9 @@
+bin/
+obj/
+engine/
+*.user
+*.suo
+*.dat
+*.log
+*.zip
+*.pdb
