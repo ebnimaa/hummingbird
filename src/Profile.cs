@@ -10,6 +10,43 @@ internal static class Profile
 
     public static Dictionary<string, object> Parse(string input, out string suggestedName)
     {
+        input = NormalizeInput(input);
+        if (input.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase))
+            return ParseVmess(input[8..], out suggestedName);
+        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme != "vless")
+            throw new FormatException(L.T("Paste a vless:// or vmess:// share link."));
+        suggestedName = Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
+
+        var fields = ParseQuery(uri.Query);
+        string Field(string key) => fields.GetValueOrDefault(key) ?? "";
+        if (Field("encryption") is not ("" or "none"))
+            throw new FormatException(L.T("This VLESS encryption option is unsupported."));
+
+        var outbound = Base("vless", uri.IdnHost.Trim('[', ']'), uri.Port, Uri.UnescapeDataString(uri.UserInfo));
+        var flow = Field("flow");
+        if (flow.Equals("xtls-rprx-vision-udp443", StringComparison.OrdinalIgnoreCase))
+            flow = "xtls-rprx-vision";
+        if (flow is not ("" or "xtls-rprx-vision"))
+            throw new FormatException(L.T("This VLESS flow is unsupported."));
+        Put(outbound, "flow", flow);
+        AddTransport(outbound, Field("type"), Field("host"), Field("path"), Field("serviceName"), Field("headerType"), Field("mode"));
+        AddTls(outbound, Field("security"), Field("sni").Replace(@"\.", "."), Field("host"), Field("alpn"), Field("fp"),
+            Field("pbk").Replace(@"\_", "_").Replace(@"\-", "-"), Field("sid"), Field("allowInsecure"));
+        return outbound;
+    }
+
+    public static string ExtractSpiderX(string input)
+    {
+        input = NormalizeInput(input);
+        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme != "vless")
+            return "/";
+        var fields = ParseQuery(uri.Query);
+        var spx = fields.GetValueOrDefault("spx")?.Trim() ?? "";
+        return spx.Length > 0 ? spx : "/";
+    }
+
+    private static string NormalizeInput(string input)
+    {
         input = input.Trim();
         // Chat and Markdown can escape the scheme colon in copied share links.
         if (input.StartsWith(":vless", StringComparison.OrdinalIgnoreCase) ||
@@ -18,32 +55,19 @@ internal static class Profile
         if (input.StartsWith(@"vless\://", StringComparison.OrdinalIgnoreCase) ||
             input.StartsWith(@"vmess\://", StringComparison.OrdinalIgnoreCase))
             input = input.Remove(5, 1);
-        if (input.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase))
-            return ParseVmess(input[8..], out suggestedName);
-        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || uri.Scheme != "vless")
-            throw new FormatException(L.T("Paste a vless:// or vmess:// share link."));
-        suggestedName = Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
+        return input;
+    }
 
+    private static Dictionary<string, string> ParseQuery(string query)
+    {
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var item in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = item.Split('=', 2);
             if (parts.Length == 2)
                 fields[Uri.UnescapeDataString(parts[0])] = Uri.UnescapeDataString(parts[1]);
         }
-        string Field(string key) => fields.GetValueOrDefault(key) ?? "";
-        if (Field("encryption") is not ("" or "none"))
-            throw new FormatException(L.T("This VLESS encryption option is unsupported."));
-
-        var outbound = Base("vless", uri.IdnHost.Trim('[', ']'), uri.Port, Uri.UnescapeDataString(uri.UserInfo));
-        var flow = Field("flow");
-        if (flow is not ("" or "xtls-rprx-vision"))
-            throw new FormatException(L.T("This VLESS flow is unsupported."));
-        Put(outbound, "flow", flow);
-        AddTransport(outbound, Field("type"), Field("host"), Field("path"), Field("serviceName"), Field("headerType"), Field("mode"));
-        AddTls(outbound, Field("security"), Field("sni").Replace(@"\.", "."), Field("host"), Field("alpn"), Field("fp"),
-            Field("pbk").Replace(@"\_", "_").Replace(@"\-", "-"), Field("sid"), Field("allowInsecure"));
-        return outbound;
+        return fields;
     }
 
     private static Dictionary<string, object> ParseVmess(string payload, out string suggestedName)
@@ -92,12 +116,12 @@ internal static class Profile
         host = host.Trim('[', ']');
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown || port is < 1 or > 65535)
             throw new FormatException(L.T("The profile needs a valid server address and port."));
-        if (!Guid.TryParseExact(id, "D", out var uuid))
+        if (!Guid.TryParse(id, out var uuid))
             throw new FormatException(L.T("The profile needs a valid UUID."));
         if (!IPAddress.TryParse(host, out _))
             host = new IdnMapping().GetAscii(host);
         return new() { ["type"] = type, ["tag"] = "tunnel", ["server"] = host,
-            ["server_port"] = port, ["uuid"] = uuid.ToString() };
+            ["server_port"] = port, ["uuid"] = uuid.ToString("D") };
     }
 
     private static void AddTransport(Dictionary<string, object> outbound, string type, string host,
@@ -112,7 +136,7 @@ internal static class Profile
         {
             "ws" or "grpc" or "httpupgrade" or "quic" => type,
             "http" or "h2" => "http",
-            _ => throw new FormatException(L.T("This transport is unsupported by the prototype."))
+            _ => throw new FormatException(L.T("This transport is not supported yet."))
         };
         if (type == "grpc")
         {
@@ -160,8 +184,9 @@ internal static class Profile
         Put(tls, "server_name", name);
         if (alpn.Length > 0)
             tls["alpn"] = alpn.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (insecure is "1" or "true")
-            throw new FormatException(L.T("This profile disables TLS certificate verification. Use a verified profile."));
+        if (insecure.Equals("1", StringComparison.OrdinalIgnoreCase)
+            || insecure.Equals("true", StringComparison.OrdinalIgnoreCase))
+            tls["insecure"] = true;
         if (security == "reality")
         {
             if (publicKey.Length == 0 || name.Length == 0)

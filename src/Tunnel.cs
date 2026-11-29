@@ -23,32 +23,68 @@ internal sealed class Tunnel : ITunnelSession
     public const string Version = "1.13.14";
     public const string InterfaceName = "LinkTunnel";
     public static string EnginePath => Path.Combine(AppContext.BaseDirectory, "engine", "sing-box.exe");
-    private readonly int port = FindPort();
+    private readonly int port;
     private readonly string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+    private readonly EngineLog? log;
+    private readonly HttpClient probeClient;
     private long recentRealityError;
     private Process? process;
     private Process? accelerator;
     private SafeFileHandle? job;
     private CoreTrafficReader? trafficReader;
 
-    private static int FindPort()
+    private Tunnel(int port, EngineLog? log)
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        try { return ((IPEndPoint)listener.LocalEndpoint).Port; }
-        finally { listener.Stop(); }
+        this.port = port;
+        this.log = log;
+        var proxy = new WebProxy($"socks5://127.0.0.1:{port}")
+        {
+            Credentials = new NetworkCredential("probe", password)
+        };
+        probeClient = new HttpClient(new SocketsHttpHandler
+        {
+            Proxy = proxy,
+            AllowAutoRedirect = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(5)
+        };
+    }
+
+    private static int[] ReservePorts(int count)
+    {
+        var listeners = new List<TcpListener>(count);
+        try
+        {
+            var ports = new int[count];
+            for (var i = 0; i < count; i++)
+            {
+                var listener = new TcpListener(IPAddress.Loopback, 0);
+                listener.Start();
+                listeners.Add(listener);
+                ports[i] = ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            return ports;
+        }
+        finally
+        {
+            foreach (var listener in listeners)
+                listener.Stop();
+        }
     }
 
     public bool Running => process is { HasExited: false } && accelerator is not { HasExited: true };
 
     public static async Task<Tunnel> ConnectAsync(Dictionary<string, object> profile, SplitMode mode, AppTarget[] apps,
-        bool useLowLatency, CancellationToken token = default)
+        bool useLowLatency, CancellationToken token = default, EngineLog? log = null, string? spiderX = null)
     {
         token.ThrowIfCancellationRequested();
         if (!File.Exists(EnginePath))
             throw new FileNotFoundException(L.F("Extract the entire Hummingbird ZIP, including the {0} engine folder.",
                 L.Ltr("sing-box " + Version)));
-        var tunnel = new Tunnel();
+        var ports = ReservePorts(useLowLatency ? 4 : 2);
+        var tunnel = new Tunnel(ports[0], log);
         try
         {
             // Capture Windows' answer before the TUN takes over DNS. Keep the hostname
@@ -56,9 +92,7 @@ internal sealed class Tunnel : ITunnelSession
             var addresses = await ResolveServerAsync((string)profile["server"], token);
             token.ThrowIfCancellationRequested();
             tunnel.job = ProcessJob.Create();
-            int statsPort;
-            do { statsPort = FindPort(); } while (statsPort == tunnel.port);
-            var stats = new TrafficEndpoint(statsPort, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+            var stats = new TrafficEndpoint(ports[1], Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
             LowLatency? lowLatency = null;
             if (useLowLatency)
             {
@@ -66,11 +100,10 @@ internal sealed class Tunnel : ITunnelSession
                     throw new InvalidOperationException(L.T("Low latency mode requires a VLESS TCP REALITY profile without a Vision flow."));
                 if (!File.Exists(LowLatency.EnginePath))
                     throw new FileNotFoundException(L.T("Extract the entire ZIP to use the Xray engine for low latency mode."));
-                lowLatency = new LowLatency(FindPort(), FindPort());
-                if (new[] { tunnel.port, stats.Port, lowLatency.XrayPort, lowLatency.EgressPort }.Distinct().Count() != 4)
-                    throw new InvalidOperationException(L.T("Could not reserve separate local ports. Click Connect to retry."));
+                lowLatency = new LowLatency(ports[2], ports[3]);
                 tunnel.accelerator = MakeProcess(LowLatency.EnginePath, ["run", "-c", "stdin:"]);
-                await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password), "Xray", " started", token);
+                await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password, spiderX ?? "/"),
+                    "Xray", " started", token);
             }
             var patterns = apps.Select(app => app.Pattern).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             async Task StartTunAsync(string interfaceName)
@@ -120,6 +153,7 @@ internal sealed class Tunnel : ITunnelSession
         {
             new { inbound = "latency", action = "route", outbound = lowLatency is null ? "tunnel" : "accelerated" },
             new { inbound = "system", port = 53, action = "hijack-dns" },
+            new { inbound = "system", ip_is_private = true, action = "route", outbound = "direct" },
             new { inbound = "system", network = "icmp", action = "reject" }
         };
         if (mode != SplitMode.All && patterns.Length > 0)
@@ -131,8 +165,9 @@ internal sealed class Tunnel : ITunnelSession
                 outbound = mode == SplitMode.Include ? "tunnel" : "direct" });
         }
         var outbound = new Dictionary<string, object>(profile) { ["domain_resolver"] = "bootstrap" };
-        var dnsServers = new List<object> { new { type = "https", tag = "bootstrap", server = "1.1.1.1",
-            tls = new { enabled = true, server_name = "cloudflare-dns.com" } } };
+        // Use the local/system resolver for bootstrap so server domain resolution still works
+        // on networks where 1.1.1.1 is blocked or throttled.
+        var dnsServers = new List<object> { new { type = "local", tag = "bootstrap" } };
         if (serverAddresses is { Length: > 0 })
         {
             outbound["domain_resolver"] = "server-addresses";
@@ -204,7 +239,7 @@ internal sealed class Tunnel : ITunnelSession
             StartInfo = new ProcessStartInfo(path)
             {
                 UseShellExecute = false,
-                WindowStyle = ProcessWindowStyle.Hidden,
+                CreateNoWindow = true,
                 RedirectStandardInput = true,
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
@@ -225,6 +260,7 @@ internal sealed class Tunnel : ITunnelSession
         {
             if (args.Data is not { } line)
                 return;
+            log?.Append(name, line);
             if (line.Contains("FATAL", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Failed to start", StringComparison.OrdinalIgnoreCase))
                 Interlocked.Exchange(ref fatal, line);
@@ -271,20 +307,12 @@ internal sealed class Tunnel : ITunnelSession
 
     public async Task<double> ProbeAsync(CancellationToken token)
     {
-        var proxy = new WebProxy($"socks5://127.0.0.1:{port}")
-        {
-            Credentials = new NetworkCredential("probe", password)
-        };
-        using var client = new HttpClient(new SocketsHttpHandler { Proxy = proxy, AllowAutoRedirect = false })
-        {
-            Timeout = TimeSpan.FromSeconds(5)
-        };
         using var request = new HttpRequestMessage(HttpMethod.Head, "https://www.google.com/generate_204");
         var timer = Stopwatch.StartNew();
         var started = DateTime.UtcNow.Ticks;
         try
         {
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await probeClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode != HttpStatusCode.NoContent)
                 throw new HttpRequestException($"Google returned HTTP {(int)response.StatusCode}.");
             return timer.Elapsed.TotalMilliseconds;
@@ -301,18 +329,17 @@ internal sealed class Tunnel : ITunnelSession
 
     public Task<TrafficCounters?> ReadTrafficAsync() => trafficReader?.ReadAsync() ?? Task.FromResult<TrafficCounters?>(null);
 
-    public async ValueTask DisposeAsync()
+    private static async Task StopProcessAsync(Process? child, TimeSpan gracefulWait)
     {
-        trafficReader?.Dispose();
-        var child = process;
-        process = null;
+        if (child is null)
+            return;
         try
         {
-            if (child is not null && child.IdOrNull() is { } id && !child.HasExited)
+            if (child.IdOrNull() is { } id && !child.HasExited)
             {
                 if (ProcessJob.Interrupt(id))
                 {
-                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                    using var deadline = new CancellationTokenSource(gracefulWait);
                     try { await child.WaitForExitAsync(deadline.Token); }
                     catch (OperationCanceledException) { }
                 }
@@ -326,22 +353,27 @@ internal sealed class Tunnel : ITunnelSession
         }
         finally
         {
-            child?.Dispose();
+            child.Dispose();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        trafficReader?.Dispose();
+        probeClient.Dispose();
+        var child = process;
+        process = null;
+        var mux = accelerator;
+        accelerator = null;
+        try
+        {
+            await StopProcessAsync(child, TimeSpan.FromSeconds(4));
+        }
+        finally
+        {
             try
             {
-                if (accelerator is { } mux)
-                {
-                    accelerator = null;
-                    using (mux)
-                    {
-                        if (mux.IdOrNull() is not null && !mux.HasExited)
-                        {
-                            try { mux.Kill(); }
-                            catch (InvalidOperationException) when (mux.HasExited) { }
-                            await mux.WaitForExitAsync();
-                        }
-                    }
-                }
+                await StopProcessAsync(mux, TimeSpan.FromSeconds(1.5));
             }
             finally
             {
@@ -415,10 +447,20 @@ internal static class ProcessJob
     {
         if (!AttachConsole((uint)id))
             return false;
+        var ignored = false;
         try
         {
-            return SetConsoleCtrlHandler(IntPtr.Zero, true) && GenerateConsoleCtrlEvent(0, 0);
+            ignored = SetConsoleCtrlHandler(IntPtr.Zero, true);
+            return ignored && GenerateConsoleCtrlEvent(0, 0);
         }
-        finally { FreeConsole(); }
+        finally
+        {
+            FreeConsole();
+            if (ignored)
+            {
+                Thread.Sleep(50);
+                SetConsoleCtrlHandler(IntPtr.Zero, false);
+            }
+        }
     }
 }

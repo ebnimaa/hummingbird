@@ -4,6 +4,7 @@ internal sealed partial class MainWindow
 {
     private readonly Label appCount = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
     private readonly Button languageButton = new() { Text = L.Persian ? "English" : "فارسی", AutoSize = true };
+    private readonly Button logsButton = new() { Text = L.T("Logs"), AutoSize = true };
 
     private void BuildDashboard()
     {
@@ -72,10 +73,11 @@ internal sealed partial class MainWindow
     {
         var header = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, RowCount = 1, Margin = new Padding(0, 0, 0, 16)
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 6, RowCount = 1, Margin = new Padding(0, 0, 0, 16)
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -91,17 +93,22 @@ internal sealed partial class MainWindow
         status.Margin = new Padding(0, 0, 12, 0);
         status.Padding = new Padding(10, 7, 10, 7);
         header.Controls.Add(status, 2, 0);
+        DashboardTheme.StyleButton(logsButton);
+        logsButton.Anchor = AnchorStyles.Right;
+        logsButton.Margin = new Padding(0, 0, 7, 0);
+        logsButton.Click += (_, _) => ShowLogs();
+        header.Controls.Add(logsButton, 3, 0);
         var hide = new Button { Text = L.T("Hide to tray"), Anchor = AnchorStyles.Right };
         DashboardTheme.StyleButton(hide);
         hide.Margin = new Padding(0, 0, 7, 0);
         hide.Click += (_, _) => HideToTray();
-        header.Controls.Add(hide, 3, 0);
+        header.Controls.Add(hide, 4, 0);
         DashboardTheme.StyleButton(languageButton);
         languageButton.AccessibleName = L.T("Change language") + " · " + languageButton.Text;
         languageButton.Margin = Padding.Empty;
         languageButton.Anchor = AnchorStyles.Right;
         languageButton.Click += (_, _) => ChangeLanguage();
-        header.Controls.Add(languageButton, 4, 0);
+        header.Controls.Add(languageButton, 5, 0);
         return header;
     }
 
