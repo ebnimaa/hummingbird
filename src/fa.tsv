@@ -80,6 +80,19 @@ Steam game	بازی استیم
 Epic game	بازی اپیک
 Xbox game	بازی ایکس‌باکس
 Microsoft Store	فروشگاه مایکروسافت
+Folder	پوشه
+Browse .exe…	انتخاب فایل ‎.exe‎…
+Browse folder…	انتخاب پوشه…
+Select a program executable	یک فایل اجرایی برنامه انتخاب کنید
+Programs (*.exe)|*.exe	برنامه‌ها (*.exe)|*.exe
+Select an application folder	یک پوشهٔ برنامه انتخاب کنید
+Logs	گزارش‌ها
+Engine logs	گزارش‌های موتور
+Copy	کپی
+Copied	کپی شد
+Clear	پاک کردن
+Close	بستن
+No engine output yet.	هنوز خروجی از موتور ثبت نشده است.
 VLESS or VMess share link	پیوند اشتراک ‎VLESS‎ یا ‎VMess‎
 Name (optional)	نام (اختیاری)
 Uses the name from the link if left blank	اگر خالی بماند، نام از پیوند گرفته می‌شود
@@ -97,7 +110,7 @@ Invalid VMess share link. Expected a Base64-encoded JSON profile.	پیوند VMe
 The profile needs a valid server address and port.	نمایه باید نشانی و پورت معتبر سرور داشته باشد.
 The profile needs a valid UUID.	نمایه باید یک UUID معتبر داشته باشد.
 This transport header type is unsupported.	این نوع سربرگ انتقال پشتیبانی نمی‌شود.
-This transport is unsupported by the prototype.	این روش انتقال پشتیبانی نمی‌شود.
+This transport is not supported yet.	این روش انتقال هنوز پشتیبانی نمی‌شود.
 This gRPC mode is unsupported.	این حالت gRPC پشتیبانی نمی‌شود.
 This TLS security mode is unsupported.	این حالت امنیتی TLS پشتیبانی نمی‌شود.
 This profile disables TLS certificate verification. Use a verified profile.	این نمایه اعتبارسنجی گواهی TLS را غیرفعال می‌کند. از نمایه‌ای با اعتبارسنجی فعال استفاده کنید.
