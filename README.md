@@ -29,3 +29,7 @@ Build from a Windows machine with the .NET 8 SDK.
     dotnet publish src/LinkTunnel.csproj -c Release
 
 Run Install-Engines.ps1 with the publish folder as Destination and launch the executable there. The installers download the official engines separately from this repository. [sing-box 1.13.14](https://github.com/SagerNet/sing-box/releases/tag/v1.13.14) · [Xray 26.7.11](https://github.com/XTLS/Xray-core/releases/tag/v26.7.11)
+
+## License
+
+Hummingbird source code is available under the [MIT License](LICENSE). The bundled engines and their dependencies are distributed under their respective licenses. [Third-party notices](THIRD-PARTY-NOTICES.md)
