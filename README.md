@@ -33,3 +33,11 @@ Run Install-Engines.ps1 with the publish folder as Destination and launch the ex
 ## License
 
 Hummingbird source code is available under the [MIT License](LICENSE). The bundled engines and their dependencies are distributed under their respective licenses. [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Code signing policy
+
+Hummingbird is applying for free code signing through [SignPath.io](https://signpath.io/), with a certificate from the [SignPath Foundation](https://signpath.org/). The repository maintainer is responsible for authoring, reviewing, and approving releases. The signing scope is the Hummingbird application built from this repository. Bundled engines are distributed as supplied by their upstream projects.
+
+## Privacy
+
+Hummingbird stores saved profiles and their settings locally under the current Windows account. During a connection, the engines use the selected proxy server and the configured DNS route. The built-in latency test contacts Google when you start it. Hummingbird has no analytics or crash-reporting service.
