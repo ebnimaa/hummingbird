@@ -4,14 +4,13 @@ Hummingbird is a Windows x64 client for VLESS and VMess share links. It includes
 
 ## Get started
 
-1. Download the Windows x64 ZIP from the latest release and extract it.
-2. Run **Install-Engines.cmd** once from the extracted folder. It downloads pinned official sing-box and Xray releases and checks their SHA-256 hashes. This step needs access to GitHub.
-3. Open **Hummingbird.exe** and accept the Windows administrator prompt. The app uses the Microsoft .NET 8 Desktop Runtime (x64) and needs administrator privileges to start the virtual network adapter.
-4. Add your own share link under **Saved profiles**. Select a split mode and apps if needed, then click **Connect**.
+1. Download the **Windows x64 Bundled** ZIP from the latest release and extract it. The ZIP includes sing-box and Xray.
+2. Open **Hummingbird.exe** and accept the Windows administrator prompt. The app uses the Microsoft .NET 8 Desktop Runtime (x64) and needs administrator privileges to start the virtual network adapter.
+3. Add your own share link under **Saved profiles**. Select a split mode and apps if needed, then click **Connect**.
 
 Closing the window sends Hummingbird to the tray. Right-click the tray icon and choose **Exit** to disconnect and quit.
 
-[Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
+[GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ## Profiles and traffic
 

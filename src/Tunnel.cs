@@ -25,8 +25,7 @@ internal sealed class Tunnel : ITunnelSession
     public static string EnginePath => Path.Combine(AppContext.BaseDirectory, "engine", "sing-box.exe");
     private readonly int port = FindPort();
     private readonly string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-    private readonly List<string> logs = [];
-    private DateTimeOffset recentRealityError;
+    private long recentRealityError;
     private Process? process;
     private Process? accelerator;
     private SafeFileHandle? job;
@@ -71,9 +70,34 @@ internal sealed class Tunnel : ITunnelSession
                 await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password), "Xray", " started");
             }
             var patterns = apps.Select(app => app.Pattern).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var config = MakeConfig(profile, mode, patterns, tunnel.port, tunnel.password, addresses, lowLatency, stats);
-            tunnel.process = MakeProcess(EnginePath, ["run", "--disable-color", "-c", "stdin"]);
-            await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started");
+            async Task StartTunAsync(string interfaceName)
+            {
+                var config = MakeConfig(profile, mode, patterns, tunnel.port, tunnel.password, addresses,
+                    lowLatency, stats, interfaceName);
+                tunnel.process = MakeProcess(EnginePath, ["run", "--disable-color", "-c", "stdin"]);
+                await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started");
+            }
+            try
+            {
+                await StartTunAsync(InterfaceName);
+            }
+            catch (TunSetupException)
+            {
+                // Startup has exited. A different name gives Wintun a different adapter GUID.
+                tunnel.process?.Dispose();
+                tunnel.process = null;
+                await Task.Delay(500);
+                try
+                {
+                    await StartTunAsync($"Hummingbird-{Convert.ToHexString(RandomNumberGenerator.GetBytes(4))}");
+                }
+                catch (TunSetupException error)
+                {
+                    throw new InvalidOperationException(
+                        "Windows could not start Hummingbird's virtual network adapter after a retry. " +
+                        "Restart Windows and try again.\r\n\r\n" + error.Message, error);
+                }
+            }
             tunnel.trafficReader = new CoreTrafficReader(stats, subtractRelay: lowLatency is not null);
             return tunnel;
         }
@@ -86,7 +110,7 @@ internal sealed class Tunnel : ITunnelSession
 
     internal static string MakeConfig(Dictionary<string, object> profile, SplitMode mode, string[] patterns,
         int port, string password, IPAddress[]? serverAddresses = null, LowLatency? lowLatency = null,
-        TrafficEndpoint? traffic = null)
+        TrafficEndpoint? traffic = null, string interfaceName = InterfaceName)
     {
         var rules = new List<object>
         {
@@ -119,7 +143,7 @@ internal sealed class Tunnel : ITunnelSession
             tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
         var inbounds = new List<object>
         {
-            new { type = "tun", tag = "system", interface_name = InterfaceName,
+            new { type = "tun", tag = "system", interface_name = interfaceName,
                 address = new[] { "172.29.251.1/30", "fd33:8cf4:7c9c::1/126" },
                 auto_route = true, strict_route = true, stack = "mixed" },
             new { type = "socks", tag = "latency", listen = "127.0.0.1", listen_port = port,
@@ -190,11 +214,17 @@ internal sealed class Tunnel : ITunnelSession
     private async Task StartAsync(Process child, string config, string name, string startMessage)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? fatal = null;
         void ReceiveLine(object sender, DataReceivedEventArgs args)
         {
             if (args.Data is not { } line)
                 return;
-            OnLine(line);
+            if (line.Contains("FATAL", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("Failed to start", StringComparison.OrdinalIgnoreCase))
+                Interlocked.Exchange(ref fatal, line);
+            if (line.Contains("www.google.com:443", StringComparison.OrdinalIgnoreCase) &&
+                line.Contains("reality verification failed", StringComparison.OrdinalIgnoreCase))
+                Interlocked.Exchange(ref recentRealityError, DateTime.UtcNow.Ticks);
             if (line.Contains(startMessage, StringComparison.OrdinalIgnoreCase))
                 ready.TrySetResult();
         }
@@ -214,29 +244,17 @@ internal sealed class Tunnel : ITunnelSession
             if (child.HasExited)
             {
                 await child.WaitForExitAsync();
-                lock (logs)
-                {
-                    var fatal = logs.LastOrDefault(line => line.Contains("FATAL", StringComparison.OrdinalIgnoreCase)
-                        || line.StartsWith("Failed to start", StringComparison.OrdinalIgnoreCase));
-                    throw new InvalidOperationException(fatal ?? $"{name} exited during startup (code {child.ExitCode}).");
-                }
+                var error = Volatile.Read(ref fatal);
+                if (name == "sing-box" && error is not null &&
+                    error.Contains("configure tun interface", StringComparison.OrdinalIgnoreCase))
+                    throw new TunSetupException(error);
+                throw new InvalidOperationException(error ?? $"{name} exited during startup (code {child.ExitCode}).");
             }
         }
         catch (OperationCanceledException) { throw new TimeoutException($"{name} did not start within 18 seconds."); }
     }
 
-    private void OnLine(string line)
-    {
-        lock (logs)
-        {
-            if (logs.Count == 20)
-                logs.RemoveAt(0);
-            logs.Add(line);
-            if (line.Contains("www.google.com:443", StringComparison.OrdinalIgnoreCase) &&
-                line.Contains("reality verification failed", StringComparison.OrdinalIgnoreCase))
-                recentRealityError = DateTimeOffset.UtcNow;
-        }
-    }
+    private sealed class TunSetupException(string message) : InvalidOperationException(message);
 
     public async Task<double> ProbeAsync(CancellationToken token)
     {
@@ -250,7 +268,7 @@ internal sealed class Tunnel : ITunnelSession
         };
         using var request = new HttpRequestMessage(HttpMethod.Head, "https://www.google.com/generate_204");
         var timer = Stopwatch.StartNew();
-        var started = DateTimeOffset.UtcNow;
+        var started = DateTime.UtcNow.Ticks;
         try
         {
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
@@ -262,11 +280,8 @@ internal sealed class Tunnel : ITunnelSession
         {
             // Engine output and the socket error arrive on different threads.
             await Task.Delay(150, token);
-            lock (logs)
-            {
-                if (recentRealityError >= started)
-                    throw new HttpRequestException("REALITY verification failed", e);
-            }
+            if (Interlocked.Read(ref recentRealityError) >= started)
+                throw new HttpRequestException("REALITY verification failed", e);
             throw;
         }
     }

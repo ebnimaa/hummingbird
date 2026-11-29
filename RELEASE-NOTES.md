@@ -1,10 +1,8 @@
-# Hummingbird v1.0.0
+# Hummingbird v1.0.1
 
-First Windows x64 release.
+- If Windows fails to configure the virtual network adapter, Hummingbird retries once with a fresh adapter identity. If Windows still reports an adapter error, the app shows the recovery step and the engine error.
+- The Windows x64 Bundled ZIP includes sing-box 1.13.14 and Xray 26.7.11. Extract the entire ZIP and open **Hummingbird.exe**. The app requires the .NET 8 Desktop Runtime (x64).
 
-- VLESS and VMess profiles with Windows-encrypted local storage.
-- Per-profile split mode, selected apps, and Low latency settings.
-- Searchable Windows app and game picker.
-- System tray controls, live upload and download rates in Mbps, and a Google latency test.
+To update, choose **Exit** from the old Hummingbird tray menu before opening the new build. Your existing profiles load from your Windows account.
 
-Extract the Windows ZIP, run **Install-Engines.cmd** once, and open **Hummingbird.exe**. The engine installer fetches and verifies the two pinned upstream releases. The Windows app requires the .NET 8 Desktop Runtime (x64).
+[.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) · [Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.0.1/THIRD-PARTY-NOTICES.md)
