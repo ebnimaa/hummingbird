@@ -11,7 +11,7 @@ internal sealed record LowLatency(int XrayPort, int EgressPort)
         !profile.ContainsKey("flow") && profile.GetValueOrDefault("tls") is Dictionary<string, object> tls &&
         tls.ContainsKey("reality");
 
-    public string MakeConfig(Dictionary<string, object> profile, string password)
+    public string MakeConfig(Dictionary<string, object> profile, string password, string spiderX = "/")
     {
         var tls = (Dictionary<string, object>)profile["tls"];
         var reality = (Dictionary<string, object>)tls["reality"];
@@ -22,7 +22,7 @@ internal sealed record LowLatency(int XrayPort, int EgressPort)
             ["fingerprint"] = utls["fingerprint"],
             ["publicKey"] = reality["public_key"],
             ["shortId"] = reality["short_id"],
-            ["spiderX"] = "/"
+            ["spiderX"] = string.IsNullOrWhiteSpace(spiderX) ? "/" : spiderX
         };
         return JsonSerializer.Serialize(new
         {
