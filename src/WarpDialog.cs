@@ -37,7 +37,7 @@ internal sealed class WarpDialog : Form
         ClientSize = new Size(600, 480);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 10);
-        L.ApplyLayout(this);
+        L.Apply(this);
         DashboardTheme.StyleWindow(this);
         DashboardTheme.StyleInput(config);
         DashboardTheme.StyleButton(register, primary: existing is null);
@@ -122,7 +122,7 @@ internal sealed class WarpDialog : Form
         var prompt = Profile is null
             ? L.T("Registering WARP creates a free Cloudflare WARP profile via Cloudflare's API and agrees to Cloudflare's Terms of Service. Continue?")
             : L.T("Replace the current WARP profile with a newly registered Cloudflare WARP device? This agrees to Cloudflare's Terms of Service. Continue?");
-        if (MessageBox.Show(this, prompt, L.T("Register WARP"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (L.Message(this, prompt, L.T("Register WARP"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
         operation = new CancellationTokenSource();
         status.ForeColor = DashboardTheme.Muted;
