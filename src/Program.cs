@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace LinkTunnel;
 
@@ -62,21 +63,24 @@ internal sealed partial class MainWindow : Form
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1000 };
     private readonly TrafficMonitor traffic = new();
     private readonly TrafficGraph graph = new();
+    private readonly EngineLog engineLog = new();
     private readonly NotifyIcon tray = new();
     private readonly ContextMenuStrip trayMenu = new();
     private readonly ToolStripMenuItem trayOpen = new(L.T("Open Hummingbird"));
+    private readonly ToolStripMenuItem trayLogs = new(L.T("Engine logs"));
     private readonly ToolStripMenuItem trayConnect = new(L.T("Connect"));
     private readonly ToolStripMenuItem trayDisconnect = new(L.T("Disconnect"));
     private readonly ToolStripMenuItem trayCancel = new(L.T("Cancel connection")) { Available = false };
     private readonly ToolStripMenuItem trayExit = new(L.T("Exit"));
     private readonly Icon trayIcon = DashboardTheme.LoadIcon(16);
     private readonly Icon windowIcon = DashboardTheme.LoadIcon(48);
+    private LogDialog? logDialog;
     private CancellationTokenSource? probe;
     private CancellationTokenSource? startup;
     private long connectedAt;
     private ITunnelSession? tunnel;
     private Task? connectionOperation;
-    private readonly Func<Dictionary<string, object>, SplitMode, AppTarget[], bool, CancellationToken, Task<ITunnelSession>> connectTunnel;
+    private readonly Func<Dictionary<string, object>, SplitMode, AppTarget[], bool, CancellationToken, Task<ITunnelSession>>? customConnectTunnel;
     private readonly ProfileStore profileStore;
     private readonly string languageSettingsPath;
     private SavedProfiles savedProfiles = SavedProfiles.Empty;
@@ -98,8 +102,7 @@ internal sealed partial class MainWindow : Form
     {
         this.profileStore = profileStore;
         this.languageSettingsPath = languageSettingsPath ?? L.SettingsPath;
-        this.connectTunnel = connectTunnel ?? (async (profile, split, choices, fast, token) =>
-            await Tunnel.ConnectAsync(profile, split, choices, fast, token));
+        customConnectTunnel = connectTunnel;
         Text = L.T(DashboardTheme.AppName);
         ClientSize = new Size(966, 660);
         MinimumSize = new Size(810, 610);
@@ -134,6 +137,7 @@ internal sealed partial class MainWindow : Form
         test.Click += async (_, _) => await ToggleProbeAsync();
         monitor.Tick += async (_, _) => await MonitorTunnelAsync();
         FormClosing += OnClosing;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
         try
         {
             savedProfiles = profileStore.Load();
@@ -159,6 +163,7 @@ internal sealed partial class MainWindow : Form
         lowLatency.Enabled = editable && hasProfile;
         chooseApps.Enabled = editable && hasProfile;
         appCount.Text = L.F("{0} selected", L.Number(apps.Items.Count));
+        logsButton.Enabled = !exitRequested;
         languageButton.Enabled = ready;
         connect.Enabled = canCancel || (ready && (tunnel is not null || hasProfile));
         connect.Text = startup is { IsCancellationRequested: true } ? L.T("Cancelling…")
@@ -172,11 +177,29 @@ internal sealed partial class MainWindow : Form
         status.ForeColor = tunnel is null ? DashboardTheme.Muted : DashboardTheme.Active;
         tray.Text = L.T(DashboardTheme.AppName) + " · " + (exitRequested ? L.T("Exiting…") : status.Text);
         trayOpen.Enabled = !exitRequested && !dialogOpen;
+        trayLogs.Enabled = !exitRequested;
         trayConnect.Enabled = ready && hasProfile && tunnel is null;
         trayDisconnect.Enabled = ready && tunnel is not null;
         trayCancel.Available = startup is not null;
         trayCancel.Enabled = canCancel;
         trayExit.Enabled = !exitRequested && !dialogOpen;
+    }
+
+    private void ShowLogs()
+    {
+        if (exitRequested || IsDisposed)
+            return;
+        if (logDialog is { IsDisposed: false })
+        {
+            if (logDialog.WindowState == FormWindowState.Minimized)
+                logDialog.WindowState = FormWindowState.Normal;
+            logDialog.BringToFront();
+            logDialog.Activate();
+            return;
+        }
+        logDialog = new LogDialog(engineLog) { Icon = windowIcon };
+        logDialog.FormClosed += (_, _) => logDialog = null;
+        logDialog.Show(this);
     }
 
     private void ShowSavedProfiles(bool replaceItems = true)
@@ -379,8 +402,12 @@ internal sealed partial class MainWindow : Form
             var selected = (SplitMode)mode.SelectedIndex;
             if (selected != SplitMode.All && apps.Items.Count == 0)
                 throw new InvalidOperationException(L.T("Add at least one app for this split-tunnel mode."));
-            var active = await connectTunnel(Profile.Parse(selectedProfile.Link), selected, apps.Items.Cast<AppTarget>().ToArray(),
-                lowLatency.Checked, cancellation.Token);
+            var parsed = Profile.Parse(selectedProfile.Link);
+            var choices = apps.Items.Cast<AppTarget>().ToArray();
+            var active = customConnectTunnel is not null
+                ? await customConnectTunnel(parsed, selected, choices, lowLatency.Checked, cancellation.Token)
+                : await Tunnel.ConnectAsync(parsed, selected, choices, lowLatency.Checked, cancellation.Token,
+                    engineLog, Profile.ExtractSpiderX(selectedProfile.Link));
             if (cancellation.IsCancellationRequested)
             {
                 await active.DisposeAsync();
@@ -538,9 +565,17 @@ internal sealed partial class MainWindow : Form
         finally { loadingTraffic = false; }
     }
 
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume || IsDisposed || !IsHandleCreated)
+            return;
+        try { BeginInvoke(async () => await MonitorTunnelAsync()); }
+        catch (InvalidOperationException) { }
+    }
+
     private void SetupTray(bool showTray)
     {
-        trayMenu.Items.AddRange([trayOpen, new ToolStripSeparator(), trayConnect, trayDisconnect, trayCancel, new ToolStripSeparator(), trayExit]);
+        trayMenu.Items.AddRange([trayOpen, trayLogs, new ToolStripSeparator(), trayConnect, trayDisconnect, trayCancel, new ToolStripSeparator(), trayExit]);
         trayMenu.RightToLeft = L.Persian ? RightToLeft.Yes : RightToLeft.No;
         DashboardTheme.StyleMenu(trayMenu);
         tray.ContextMenuStrip = trayMenu;
@@ -549,6 +584,7 @@ internal sealed partial class MainWindow : Form
         tray.Visible = showTray;
         tray.DoubleClick += (_, _) => OpenWindow();
         trayOpen.Click += (_, _) => OpenWindow();
+        trayLogs.Click += (_, _) => ShowLogs();
         trayConnect.Click += async (_, _) => await ChangeConnectionAsync();
         trayDisconnect.Click += async (_, _) => await ChangeConnectionAsync();
         trayCancel.Click += async (_, _) => await ChangeConnectionAsync();
@@ -577,6 +613,16 @@ internal sealed partial class MainWindow : Form
 
     private void OnClosing(object? sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+        {
+            if (tunnel is { } active)
+            {
+                tunnel = null;
+                try { active.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3)); }
+                catch (AggregateException) { }
+            }
+            return;
+        }
         if (allowClose || e.CloseReason != CloseReason.UserClosing)
             return;
         e.Cancel = true;
@@ -637,8 +683,10 @@ internal sealed partial class MainWindow : Form
         var release = disposing && !IsDisposed;
         if (release)
         {
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             startup?.Cancel();
             probe?.Cancel();
+            logDialog?.Close();
             monitor.Dispose();
             tray.Visible = false;
             tray.Dispose();
