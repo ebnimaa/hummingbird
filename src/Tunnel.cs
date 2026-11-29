@@ -66,7 +66,7 @@ internal sealed class Tunnel : ITunnelSession
                 PooledConnectionLifetime = TimeSpan.FromMinutes(2)
             })
             {
-                Timeout = TimeSpan.FromSeconds(6)
+                Timeout = TimeSpan.FromSeconds(7)
             };
         }
     }
@@ -181,13 +181,14 @@ internal sealed class Tunnel : ITunnelSession
             rules.Add(new { inbound = "warp-probe", action = "route", outbound = "warp" });
         rules.Add(new { inbound = "system", process_name = new[] { "wgcf.exe" }, network = "tcp", action = "route",
             outbound = lowLatency is null ? "tunnel" : "accelerated" });
-        if (warp is not null)
+        var warpDomains = warp?.GetRoutedDomains();
+        if (warp is not null && warpDomains is not null)
         {
             rules.Add(new { inbound = "system", process_name = WarpProfile.SpotifyProcesses, action = "route", outbound = "warp" });
             rules.Add(new { inbound = "system", action = "sniff" });
             rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 6, action = "route", outbound = "warp" });
             rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 4, action = "reject" });
-            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.AiDomains, action = "route", outbound = "warp" });
+            rules.Add(new { inbound = "system", domain_suffix = warpDomains, action = "route", outbound = "warp" });
         }
         if (mode != SplitMode.All && patterns.Length > 0)
         {
@@ -214,13 +215,13 @@ internal sealed class Tunnel : ITunnelSession
         dnsServers.Add(new { type = "https", tag = "remote", server = "1.1.1.1", detour = "tunnel",
             tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
         var dnsRules = new List<object>();
-        if (warp is not null)
+        if (warp is not null && warpDomains is not null)
         {
             dnsServers.Add(new { type = "https", tag = "warp-remote", server = "1.1.1.1", detour = "warp",
                 tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
             dnsRules.Add(new { process_name = WarpProfile.SpotifyProcesses, action = "route", server = "warp-remote" });
             dnsRules.Add(new { domain_suffix = WarpProfile.GeminiDomains, action = "route", server = "warp-remote", strategy = "ipv6_only" });
-            dnsRules.Add(new { domain_suffix = WarpProfile.AiDomains, action = "route", server = "warp-remote" });
+            dnsRules.Add(new { domain_suffix = warpDomains, action = "route", server = "warp-remote" });
         }
         var inbounds = new List<object>
         {
@@ -410,28 +411,39 @@ internal sealed class Tunnel : ITunnelSession
         if (warpProbeClient is null)
             throw new InvalidOperationException(L.T("WARP is not active."));
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://www.cloudflare.com/cdn-cgi/trace");
-        using var response = await warpProbeClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, token);
-        response.EnsureSuccessStatusCode();
-        var trace = await response.Content.ReadAsStringAsync(token);
-        string? ip = null;
-        string? warp = null;
-        foreach (var rawLine in trace.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        HttpResponseMessage response;
+        try
         {
-            var separator = rawLine.IndexOf('=');
-            if (separator <= 0)
-                continue;
-            var key = rawLine[..separator];
-            var value = rawLine[(separator + 1)..].Trim();
-            if (key.Equals("ip", StringComparison.Ordinal))
-                ip = value;
-            else if (key.Equals("warp", StringComparison.Ordinal))
-                warp = value;
+            response = await warpProbeClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, token);
         }
-        if (!string.Equals(warp, "on", StringComparison.Ordinal))
-            throw new HttpRequestException(L.T("WARP IP check did not go through WARP."));
-        if (ip is null || !IPAddress.TryParse(ip, out _))
-            throw new HttpRequestException(L.T("WARP IP check returned an invalid response."));
-        return ip;
+        catch (TaskCanceledException e) when (!token.IsCancellationRequested)
+        {
+            throw new HttpRequestException(L.T("WARP timed out. Make sure your proxy server relays UDP."), e);
+        }
+        using (response)
+        {
+            response.EnsureSuccessStatusCode();
+            var trace = await response.Content.ReadAsStringAsync(token);
+            string? ip = null;
+            string? warp = null;
+            foreach (var rawLine in trace.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var separator = rawLine.IndexOf('=');
+                if (separator <= 0)
+                    continue;
+                var key = rawLine[..separator];
+                var value = rawLine[(separator + 1)..].Trim();
+                if (key.Equals("ip", StringComparison.Ordinal))
+                    ip = value;
+                else if (key.Equals("warp", StringComparison.Ordinal))
+                    warp = value;
+            }
+            if (!string.Equals(warp, "on", StringComparison.Ordinal))
+                throw new HttpRequestException(L.T("WARP IP check did not go through WARP."));
+            if (ip is null || !IPAddress.TryParse(ip, out _))
+                throw new HttpRequestException(L.T("WARP IP check returned an invalid response."));
+            return ip;
+        }
     }
 
     public async Task<bool> IsGeminiAccessibleAsync(CancellationToken token)
