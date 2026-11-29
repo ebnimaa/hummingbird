@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace LinkTunnel;
 
 internal sealed class AppPicker : Form
@@ -22,8 +24,8 @@ internal sealed class AppPicker : Form
         this.discover = discover ?? AppCatalog.DiscoverAsync;
         selected = initial.ToDictionary(app => app.Pattern, StringComparer.OrdinalIgnoreCase);
         Text = L.T("Apps");
-        ClientSize = new Size(660, 490);
-        MinimumSize = new Size(510, 360);
+        ClientSize = new Size(680, 500);
+        MinimumSize = new Size(560, 360);
         Font = new Font("Segoe UI", 10);
         DashboardTheme.StyleWindow(this);
         L.Apply(this);
@@ -51,12 +53,28 @@ internal sealed class AppPicker : Form
         };
         list.DrawItem += (_, e) => e.DrawDefault = true;
         list.DrawSubItem += (_, e) => e.DrawDefault = true;
+
+        var browseExe = new Button { Text = L.T("Browse .exe…"), AutoSize = true };
+        var browseFolder = new Button { Text = L.T("Browse folder…"), AutoSize = true };
         var ok = new Button { Text = L.T("Apply selection"), AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = L.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+        DashboardTheme.StyleButton(browseExe);
+        DashboardTheme.StyleButton(browseFolder);
         DashboardTheme.StyleButton(ok, primary: true);
         DashboardTheme.StyleButton(cancel);
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
-        buttons.Controls.AddRange([ok, cancel]);
+        browseExe.Click += (_, _) => BrowseForExecutable();
+        browseFolder.Click += (_, _) => BrowseForFolder();
+
+        var browseGroup = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
+        browseGroup.Controls.AddRange([browseExe, browseFolder]);
+        var confirmGroup = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft };
+        confirmGroup.Controls.AddRange([ok, cancel]);
+        var buttons = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = new Padding(0, 6, 0, 0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        buttons.Controls.Add(browseGroup, 0, 0);
+        buttons.Controls.Add(confirmGroup, 1, 0);
+
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(18) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -92,6 +110,53 @@ internal sealed class AppPicker : Form
             ResizeColumns();
             await LoadAppsAsync();
         };
+        RebuildList();
+    }
+
+    private void BrowseForExecutable()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = L.T("Select a program executable"),
+            Filter = L.T("Programs (*.exe)|*.exe"),
+            CheckFileExists = true,
+            Multiselect = true
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+            return;
+        foreach (var file in dialog.FileNames)
+        {
+            var fullPath = Path.GetFullPath(file);
+            var description = "";
+            try { description = FileVersionInfo.GetVersionInfo(fullPath).FileDescription?.Trim() ?? ""; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            var name = description.Length > 0 ? description : Path.GetFileNameWithoutExtension(fullPath);
+            AddCustomTarget(AppTarget.Executable(name, fullPath));
+        }
+    }
+
+    private void BrowseForFolder()
+    {
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = L.T("Select an application folder"),
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            return;
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dialog.SelectedPath));
+        var name = Path.GetFileName(fullPath);
+        if (string.IsNullOrWhiteSpace(name))
+            name = fullPath;
+        AddCustomTarget(AppTarget.Directory(name, "Folder", fullPath));
+    }
+
+    private void AddCustomTarget(AppTarget target)
+    {
+        selected[target.Pattern] = target;
+        catalog = catalog.Concat([target]).DistinctBy(app => app.Pattern, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         RebuildList();
     }
 
