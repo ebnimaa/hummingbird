@@ -10,13 +10,17 @@ Hummingbird is a Windows x64 client for VLESS and VMess share links. It includes
 
 Closing the window sends Hummingbird to the tray. Right-click the tray icon and choose **Exit** to disconnect and quit.
 
+Choose **فارسی** or **English** in the title area to switch the app language while disconnected. Hummingbird remembers your choice on this Windows account.
+
 [GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ## Profiles and traffic
 
-Profiles and their settings are stored locally using Windows Data Protection under the current Windows account. In split modes, the Windows resolver uses the tunnel while application connections follow their app rules. The live graph shows routed traffic in Mbps. In Low latency mode, relays that close between samples can leave extra bytes in the estimate.
+Profiles and their settings are stored locally using Windows Data Protection under the current Windows account. Use **Edit** to rename a profile or replace its link while keeping its app selection and split mode. A replacement link that is incompatible with Low latency turns that feature off for the profile.
 
-App discovery covers Windows app registrations, shortcuts, common game libraries and running programs. Independently installed services may require separate selection.
+In split modes, the Windows resolver uses the tunnel while application connections follow their app rules. App discovery covers Windows app registrations, shortcuts, common game libraries and running programs. Independently installed services may require separate selection.
+
+The dashboard shows connection time, separate download and upload rates, and traffic totals for the current session. In Low latency mode, relays that close between samples can leave extra bytes in the estimate. The Google test shows the median of successful probes and the failure count over the last six attempts.
 
 ## Build
 

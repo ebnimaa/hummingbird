@@ -2,11 +2,11 @@ namespace LinkTunnel;
 
 internal sealed class AppPicker : Form
 {
-    private readonly TextBox search = new() { Dock = DockStyle.Fill, PlaceholderText = "Search apps and games", AccessibleName = "Search apps and games" };
+    private readonly TextBox search = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("Search apps and games"), AccessibleName = L.T("Search apps and games") };
     private readonly ListView list = new()
     {
         Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, CheckBoxes = true,
-        HideSelection = false, AccessibleName = "Installed apps and games"
+        HideSelection = false, AccessibleName = L.T("Installed apps and games")
     };
     private readonly Label status = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly Dictionary<string, AppTarget> selected;
@@ -21,11 +21,13 @@ internal sealed class AppPicker : Form
     {
         this.discover = discover ?? AppCatalog.DiscoverAsync;
         selected = initial.ToDictionary(app => app.Pattern, StringComparer.OrdinalIgnoreCase);
-        Text = "Apps";
+        Text = L.T("Apps");
         ClientSize = new Size(660, 490);
         MinimumSize = new Size(510, 360);
         Font = new Font("Segoe UI", 10);
         DashboardTheme.StyleWindow(this);
+        L.Apply(this);
+        list.RightToLeftLayout = L.Persian;
         DashboardTheme.StyleInput(search);
         DashboardTheme.StyleInput(list);
         status.ForeColor = DashboardTheme.Muted;
@@ -34,8 +36,8 @@ internal sealed class AppPicker : Form
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = MinimizeBox = false;
 
-        list.Columns.Add("App or game", 460);
-        list.Columns.Add("Type", 130);
+        list.Columns.Add(L.T("App or game"), 460);
+        list.Columns.Add(L.T("Type"), 130);
         list.OwnerDraw = true;
         list.DrawColumnHeader += (_, e) =>
         {
@@ -44,28 +46,31 @@ internal sealed class AppPicker : Form
             e.Graphics.FillRectangle(background, e.Bounds);
             e.Graphics.DrawLine(border, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             TextRenderer.DrawText(e.Graphics, e.Header?.Text ?? "", list.Font, Rectangle.Inflate(e.Bounds, -6, 0),
-                DashboardTheme.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                DashboardTheme.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                (L.Persian ? TextFormatFlags.RightToLeft : 0));
         };
         list.DrawItem += (_, e) => e.DrawDefault = true;
         list.DrawSubItem += (_, e) => e.DrawDefault = true;
-        var ok = new Button { Text = "Apply selection", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = L.T("Apply selection"), AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = L.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
         DashboardTheme.StyleButton(ok, primary: true);
         DashboardTheme.StyleButton(cancel);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
         buttons.Controls.AddRange([ok, cancel]);
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(18) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(18) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(DashboardTheme.Label("Apps and games", 17, true), 0, 0);
-        layout.Controls.Add(search, 0, 1);
-        layout.Controls.Add(list, 0, 2);
-        layout.Controls.Add(status, 0, 3);
-        layout.Controls.Add(buttons, 0, 4);
+        layout.Controls.Add(DashboardTheme.Label(L.T("Apps and games"), 17, true), 0, 0);
+        layout.Controls.Add(DashboardTheme.Label(L.T("Search"), 9, color: DashboardTheme.Muted), 0, 1);
+        layout.Controls.Add(search, 0, 2);
+        layout.Controls.Add(list, 0, 3);
+        layout.Controls.Add(status, 0, 4);
+        layout.Controls.Add(buttons, 0, 5);
         Controls.Add(layout);
         CancelButton = cancel;
         ActiveControl = search;
@@ -101,7 +106,7 @@ internal sealed class AppPicker : Form
             or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or System.Security.SecurityException)
         {
             if (!IsDisposed)
-                status.Text = "Could not scan for apps. Close Apps and try again.";
+                status.Text = L.T("Could not scan for apps. Close Apps and try again.");
             return;
         }
         if (IsDisposed)
@@ -121,9 +126,10 @@ internal sealed class AppPicker : Form
         {
             list.Items.Clear();
             foreach (var app in (loaded ? catalog : selected.Values.AsEnumerable()).Where(app => app.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)
-                || app.Kind.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
+                || app.Kind.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                || L.T(app.Kind).Contains(term, StringComparison.CurrentCultureIgnoreCase)))
             {
-                var row = new ListViewItem([app.Name, app.Kind]) { Tag = app };
+                var row = new ListViewItem([app.Name, L.T(app.Kind)]) { Tag = app };
                 list.Items.Add(row);
                 row.Checked = selected.ContainsKey(app.Pattern);
             }
@@ -139,6 +145,7 @@ internal sealed class AppPicker : Form
 
     private void UpdateStatus()
     {
-        status.Text = loaded ? $"{selected.Count} selected · {list.Items.Count} shown" : "Finding installed apps and games…";
+        status.Text = loaded ? L.F("{0} selected · {1} shown", L.Number(selected.Count), L.Number(list.Items.Count))
+            : L.T("Finding installed apps and games…");
     }
 }

@@ -58,7 +58,8 @@ internal static class DashboardTheme
                 e.Graphics.DrawRectangle(outline, 0, 0, button.Width - 1, button.Height - 1);
             }
             TextRenderer.DrawText(e.Graphics, button.Text, button.Font, button.ClientRectangle, button.Enabled ? Ink : Muted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                (button.RightToLeft == RightToLeft.Yes ? TextFormatFlags.RightToLeft : 0));
         };
     }
 
@@ -123,7 +124,7 @@ internal static class DashboardTheme
                 return;
             var bounds = Rectangle.Inflate(e.Bounds, -5, 0);
             TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, bounds,
-                box.Enabled ? Ink : Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                box.Enabled ? Ink : Muted, L.Leading | TextFormatFlags.VerticalCenter
                     | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         };
     }
@@ -141,7 +142,8 @@ internal static class DashboardTheme
             e.Graphics.FillRectangle(surface, box.ClientRectangle);
             var scale = box.DeviceDpi / 96f;
             var size = (int)(13 * scale);
-            var bounds = new Rectangle(0, (box.Height - size) / 2, size, size);
+            var rtl = box.RightToLeft == RightToLeft.Yes;
+            var bounds = new Rectangle(rtl ? box.Width - size - 1 : 0, (box.Height - size) / 2, size, size);
             using var outline = new Pen(box.Focused ? Active : Muted);
             using var fill = new SolidBrush(box.Checked ? ActiveBackground : Input);
             e.Graphics.FillRectangle(fill, bounds);
@@ -154,9 +156,11 @@ internal static class DashboardTheme
                     new PointF(bounds.Left + 5.5f * scale, bounds.Top + 9.5f * scale),
                     new PointF(bounds.Left + 10.5f * scale, bounds.Top + 3.5f * scale) });
             }
-            var text = Rectangle.FromLTRB(size + (int)(6 * scale), 0, box.Width, box.Height);
+            var gap = size + (int)(6 * scale);
+            var text = rtl ? Rectangle.FromLTRB(0, 0, box.Width - gap, box.Height)
+                : Rectangle.FromLTRB(gap, 0, box.Width, box.Height);
             TextRenderer.DrawText(e.Graphics, box.Text, box.Font, text, box.Enabled ? Ink : Muted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                L.Leading | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         };
     }
 
@@ -215,15 +219,16 @@ internal sealed class DarkDropdown : ComboBox
         using var border = new Pen(Focused ? DashboardTheme.Active : DashboardTheme.Border);
         graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
         var scale = DeviceDpi / 96f;
-        var arrowX = Width - 13 * scale;
+        var rtl = RightToLeft == RightToLeft.Yes;
+        var arrowX = rtl ? 13 * scale : Width - 13 * scale;
         var arrowY = Height / 2f;
         using var arrow = new Pen(Enabled ? DashboardTheme.Ink : DashboardTheme.Muted, 1.3f * scale);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.DrawLines(arrow, new[] { new PointF(arrowX - 4 * scale, arrowY - 2 * scale),
             new PointF(arrowX, arrowY + 2 * scale), new PointF(arrowX + 4 * scale, arrowY - 2 * scale) });
-        var text = new Rectangle((int)(8 * scale), 0, Math.Max(1, Width - (int)(34 * scale)), Height);
+        var text = new Rectangle((int)((rtl ? 26 : 8) * scale), 0, Math.Max(1, Width - (int)(34 * scale)), Height);
         TextRenderer.DrawText(graphics, Text, Font, text, Enabled ? DashboardTheme.Ink : DashboardTheme.Muted,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            L.Leading | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 }
 

@@ -2,11 +2,13 @@ namespace LinkTunnel;
 
 internal sealed partial class MainWindow
 {
-    private readonly Label appCount = DashboardTheme.Label("0 selected", 9, color: DashboardTheme.Muted);
+    private readonly Label appCount = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
+    private readonly Button languageButton = new() { Text = L.Persian ? "English" : "فارسی", AutoSize = true };
 
     private void BuildDashboard()
     {
         DashboardTheme.StyleButton(addProfile);
+        DashboardTheme.StyleButton(editProfile);
         DashboardTheme.StyleButton(removeProfile);
         DashboardTheme.StyleButton(chooseApps);
         DashboardTheme.StyleButton(test);
@@ -26,6 +28,7 @@ internal sealed partial class MainWindow
         lowLatency.Margin = new Padding(0, 7, 0, 1);
         splitInfo.MaximumSize = new Size(280, 0);
         samples.MaximumSize = new Size(350, 0);
+        probeSummary.MaximumSize = new Size(350, 0);
 
         var root = new TableLayoutPanel
         {
@@ -69,10 +72,11 @@ internal sealed partial class MainWindow
     {
         var header = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 0, 0, 16)
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, RowCount = 1, Margin = new Padding(0, 0, 0, 16)
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var image = windowIcon.ToBitmap();
@@ -83,15 +87,21 @@ internal sealed partial class MainWindow
         };
         brand.Disposed += (_, _) => image.Dispose();
         header.Controls.Add(brand, 0, 0);
-        header.Controls.Add(DashboardTheme.Label(DashboardTheme.AppName, 24, true), 1, 0);
+        header.Controls.Add(DashboardTheme.Label(L.T(DashboardTheme.AppName), 24, true), 1, 0);
         status.Margin = new Padding(0, 0, 12, 0);
         status.Padding = new Padding(10, 7, 10, 7);
         header.Controls.Add(status, 2, 0);
-        var hide = new Button { Text = "Hide to tray", Anchor = AnchorStyles.Right };
+        var hide = new Button { Text = L.T("Hide to tray"), Anchor = AnchorStyles.Right };
         DashboardTheme.StyleButton(hide);
-        hide.Margin = Padding.Empty;
+        hide.Margin = new Padding(0, 0, 7, 0);
         hide.Click += (_, _) => HideToTray();
         header.Controls.Add(hide, 3, 0);
+        DashboardTheme.StyleButton(languageButton);
+        languageButton.AccessibleName = L.T("Change language") + " · " + languageButton.Text;
+        languageButton.Margin = Padding.Empty;
+        languageButton.Anchor = AnchorStyles.Right;
+        languageButton.Click += (_, _) => ChangeLanguage();
+        header.Controls.Add(languageButton, 4, 0);
         return header;
     }
 
@@ -101,7 +111,7 @@ internal sealed partial class MainWindow
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         card.Controls.Add(profileLabel, 0, 0);
         card.Controls.Add(profiles, 0, 1);
-        card.Controls.Add(Buttons(addProfile, removeProfile), 0, 2);
+        card.Controls.Add(Buttons(addProfile, editProfile, removeProfile), 0, 2);
         card.Controls.Add(lowLatency, 0, 3);
         card.Controls.Add(connect, 0, 4);
         return card;
@@ -116,7 +126,7 @@ internal sealed partial class MainWindow
         card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.Controls.Add(DashboardTheme.Label("Split tunneling", 12, true), 0, 0);
+        card.Controls.Add(DashboardTheme.Label(L.T("Split tunneling"), 12, true), 0, 0);
         chooseApps.Anchor = AnchorStyles.Right;
         chooseApps.Margin = new Padding(0, 0, 0, 2);
         card.Controls.Add(chooseApps, 1, 0);
@@ -141,10 +151,10 @@ internal sealed partial class MainWindow
 
     private Control BuildLatencyCard()
     {
-        var card = new DashboardCard(2, 3) { AutoSize = true, Margin = Padding.Empty };
+        var card = new DashboardCard(2, 4) { AutoSize = true, Margin = Padding.Empty };
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var heading = DashboardTheme.Label("Latency to Google", 12, true);
+        var heading = DashboardTheme.Label(L.T("Latency to Google"), 12, true);
         card.Controls.Add(heading, 0, 0);
         test.Anchor = AnchorStyles.Right;
         test.Margin = Padding.Empty;
@@ -153,16 +163,29 @@ internal sealed partial class MainWindow
         card.SetColumnSpan(latency, 2);
         card.Controls.Add(samples, 0, 2);
         card.SetColumnSpan(samples, 2);
+        card.Controls.Add(probeSummary, 0, 3);
+        card.SetColumnSpan(probeSummary, 2);
         return card;
     }
 
-    private static FlowLayoutPanel Buttons(params Button[] buttons)
+    private static TableLayoutPanel Buttons(params Button[] buttons)
     {
-        var row = new FlowLayoutPanel
+        var row = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Color.Transparent
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = buttons.Length, RowCount = 1,
+            Margin = Padding.Empty, BackColor = Color.Transparent
         };
-        row.Controls.AddRange(buttons);
+        row.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var button = buttons[i];
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, i == 0 ? 40 : 60f / (buttons.Length - 1)));
+            button.AutoSize = false;
+            button.Dock = DockStyle.Fill;
+            button.Padding = new Padding(3, 1, 3, 1);
+            button.Margin = new Padding(0, 2, i < buttons.Length - 1 ? 6 : 0, 2);
+            row.Controls.Add(button, i, 0);
+        }
         return row;
     }
 }

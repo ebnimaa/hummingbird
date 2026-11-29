@@ -42,16 +42,19 @@ internal sealed class Tunnel : ITunnelSession
     public bool Running => process is { HasExited: false } && accelerator is not { HasExited: true };
 
     public static async Task<Tunnel> ConnectAsync(Dictionary<string, object> profile, SplitMode mode, AppTarget[] apps,
-        bool useLowLatency)
+        bool useLowLatency, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         if (!File.Exists(EnginePath))
-            throw new FileNotFoundException($"Extract the entire Hummingbird ZIP, including the sing-box {Version} engine folder.");
+            throw new FileNotFoundException(L.F("Extract the entire Hummingbird ZIP, including the {0} engine folder.",
+                L.Ltr("sing-box " + Version)));
         var tunnel = new Tunnel();
         try
         {
             // Capture Windows' answer before the TUN takes over DNS. Keep the hostname
             // in the outbound so TLS, REALITY and transports still see the original name.
-            var addresses = await ResolveServerAsync((string)profile["server"]);
+            var addresses = await ResolveServerAsync((string)profile["server"], token);
+            token.ThrowIfCancellationRequested();
             tunnel.job = ProcessJob.Create();
             int statsPort;
             do { statsPort = FindPort(); } while (statsPort == tunnel.port);
@@ -60,14 +63,14 @@ internal sealed class Tunnel : ITunnelSession
             if (useLowLatency)
             {
                 if (!LowLatency.Supports(profile))
-                    throw new InvalidOperationException("Low latency mode requires a VLESS TCP REALITY profile without a Vision flow.");
+                    throw new InvalidOperationException(L.T("Low latency mode requires a VLESS TCP REALITY profile without a Vision flow."));
                 if (!File.Exists(LowLatency.EnginePath))
-                    throw new FileNotFoundException("Extract the entire ZIP to use the Xray engine for low latency mode.");
+                    throw new FileNotFoundException(L.T("Extract the entire ZIP to use the Xray engine for low latency mode."));
                 lowLatency = new LowLatency(FindPort(), FindPort());
                 if (new[] { tunnel.port, stats.Port, lowLatency.XrayPort, lowLatency.EgressPort }.Distinct().Count() != 4)
-                    throw new InvalidOperationException("Could not reserve separate local ports. Click Connect to retry.");
+                    throw new InvalidOperationException(L.T("Could not reserve separate local ports. Click Connect to retry."));
                 tunnel.accelerator = MakeProcess(LowLatency.EnginePath, ["run", "-c", "stdin:"]);
-                await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password), "Xray", " started");
+                await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password), "Xray", " started", token);
             }
             var patterns = apps.Select(app => app.Pattern).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             async Task StartTunAsync(string interfaceName)
@@ -75,7 +78,7 @@ internal sealed class Tunnel : ITunnelSession
                 var config = MakeConfig(profile, mode, patterns, tunnel.port, tunnel.password, addresses,
                     lowLatency, stats, interfaceName);
                 tunnel.process = MakeProcess(EnginePath, ["run", "--disable-color", "-c", "stdin"]);
-                await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started");
+                await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started", token);
             }
             try
             {
@@ -86,7 +89,7 @@ internal sealed class Tunnel : ITunnelSession
                 // Startup has exited. A different name gives Wintun a different adapter GUID.
                 tunnel.process?.Dispose();
                 tunnel.process = null;
-                await Task.Delay(500);
+                await Task.Delay(500, token);
                 try
                 {
                     await StartTunAsync($"Hummingbird-{Convert.ToHexString(RandomNumberGenerator.GetBytes(4))}");
@@ -94,10 +97,11 @@ internal sealed class Tunnel : ITunnelSession
                 catch (TunSetupException error)
                 {
                     throw new InvalidOperationException(
-                        "Windows could not start Hummingbird's virtual network adapter after a retry. " +
-                        "Restart Windows and try again.\r\n\r\n" + error.Message, error);
+                        L.T("Windows could not start Hummingbird's virtual network adapter after a retry. Restart Windows and try again.") +
+                        "\r\n\r\n" + L.Ltr(error.Message), error);
                 }
             }
+            token.ThrowIfCancellationRequested();
             tunnel.trafficReader = new CoreTrafficReader(stats, subtractRelay: lowLatency is not null);
             return tunnel;
         }
@@ -177,16 +181,17 @@ internal sealed class Tunnel : ITunnelSession
         });
     }
 
-    internal static async Task<IPAddress[]> ResolveServerAsync(string host)
+    internal static async Task<IPAddress[]> ResolveServerAsync(string host, CancellationToken token = default)
     {
         if (IPAddress.TryParse(host, out _))
             return [];
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(4));
         try
         {
             return await Dns.GetHostAddressesAsync(host, deadline.Token);
         }
-        catch (Exception e) when (e is SocketException or OperationCanceledException)
+        catch (Exception e) when (!token.IsCancellationRequested && e is (SocketException or OperationCanceledException))
         {
             return [];
         }
@@ -211,8 +216,9 @@ internal sealed class Tunnel : ITunnelSession
         return child;
     }
 
-    private async Task StartAsync(Process child, string config, string name, string startMessage)
+    private async Task StartAsync(Process child, string config, string name, string startMessage, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string? fatal = null;
         void ReceiveLine(object sender, DataReceivedEventArgs args)
@@ -234,13 +240,15 @@ internal sealed class Tunnel : ITunnelSession
         ProcessJob.Assign(job!, child);
         child.BeginOutputReadLine();
         child.BeginErrorReadLine();
-        await child.StandardInput.WriteAsync(config);
-        child.StandardInput.Close();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(18));
         try
         {
+            await child.StandardInput.WriteAsync(config.AsMemory(), deadline.Token);
+            child.StandardInput.Close();
             var exit = child.WaitForExitAsync(deadline.Token);
             await await Task.WhenAny(ready.Task.WaitAsync(deadline.Token), exit);
+            token.ThrowIfCancellationRequested();
             if (child.HasExited)
             {
                 await child.WaitForExitAsync();
@@ -248,10 +256,15 @@ internal sealed class Tunnel : ITunnelSession
                 if (name == "sing-box" && error is not null &&
                     error.Contains("configure tun interface", StringComparison.OrdinalIgnoreCase))
                     throw new TunSetupException(error);
-                throw new InvalidOperationException(error ?? $"{name} exited during startup (code {child.ExitCode}).");
+                throw new InvalidOperationException(error is null
+                    ? L.F("{0} exited during startup (code {1}).", L.Ltr(name), L.Number(child.ExitCode))
+                    : L.Ltr(error));
             }
         }
-        catch (OperationCanceledException) { throw new TimeoutException($"{name} did not start within 18 seconds."); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException(L.F("{0} did not start within 18 seconds.", L.Ltr(name)));
+        }
     }
 
     private sealed class TunSetupException(string message) : InvalidOperationException(message);
@@ -313,20 +326,27 @@ internal sealed class Tunnel : ITunnelSession
         }
         finally
         {
-            job?.Dispose();
-            job = null;
             child?.Dispose();
-            if (accelerator is { } mux)
+            try
             {
-                accelerator = null;
-                using (mux)
+                if (accelerator is { } mux)
                 {
-                    if (mux.IdOrNull() is not null && !mux.HasExited)
+                    accelerator = null;
+                    using (mux)
                     {
-                        try { mux.Kill(); }
-                        catch (InvalidOperationException) when (mux.HasExited) { }
+                        if (mux.IdOrNull() is not null && !mux.HasExited)
+                        {
+                            try { mux.Kill(); }
+                            catch (InvalidOperationException) when (mux.HasExited) { }
+                            await mux.WaitForExitAsync();
+                        }
                     }
                 }
+            }
+            finally
+            {
+                job?.Dispose();
+                job = null;
             }
         }
     }

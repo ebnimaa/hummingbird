@@ -1,0 +1,128 @@
+Add profile…	افزودن…
+Add profile	افزودن نمایه
+Edit profile	ویرایش نمایه
+Edit	ویرایش
+Remove	حذف
+Remove profile	حذف نمایه
+Saved profiles	نمایه‌های ذخیره‌شده
+No saved profiles	هنوز نمایه‌ای ذخیره نشده
+Saved profiles unavailable	نمایه‌های ذخیره‌شده در دسترس نیستند
+Connect	اتصال
+Disconnect	قطع اتصال
+Cancel connection	لغو اتصال
+Start test	شروع آزمون
+Stop test	توقف آزمون
+Apps	برنامه‌ها
+Disconnected	قطع است
+— ms	— میلی‌ثانیه
+No samples	هنوز اندازه‌گیری انجام نشده
+Low latency (VLESS REALITY)	تأخیر کم (‎VLESS REALITY‎)
+Open Hummingbird	باز کردن هامینگ‌برد
+Exit	خروج
+Hide to tray	پنهان کردن در ناحیه اعلان‌ها
+Split tunneling	تونل‌سازی تفکیکی
+Latency to Google	سنجش تأخیر تا گوگل
+Tunnel all apps	همهٔ برنامه‌ها از تونل
+Only tunnel selected apps	فقط برنامه‌های انتخابی از تونل
+Bypass selected apps	برنامه‌های انتخابی خارج از تونل
+Selected apps and games	برنامه‌ها و بازی‌های انتخاب‌شده
+Split tunnel mode	حالت تونل‌سازی تفکیکی
+Engine setup required	راه‌اندازی موتور لازم است
+Cancelling…	در حال لغو…
+Windows DNS uses the tunnel in both split modes.	در هر دو حالت تفکیکی، درخواست‌های DNS ویندوز از تونل می‌گذرند.
+All apps use the tunnel.	همهٔ برنامه‌ها از تونل استفاده می‌کنند.
+{0} selected	{0} مورد انتخاب‌شده
+{0} selected · {1} shown	{0} انتخاب‌شده، {1} نمایش‌داده‌شده
+Exiting…	در حال خروج…
+Could not update the saved profiles. Check access to the profile storage folder.	به‌روزرسانی نمایه‌ها انجام نشد. دسترسی به پوشهٔ ذخیرهٔ نمایه‌ها را بررسی کنید.
+This link is already saved in another profile.	این پیوند قبلاً در نمایهٔ دیگری ذخیره شده است.
+Remove “{0}” from saved profiles?	نمایهٔ «{0}» حذف شود؟
+Could not save the settings for this profile.	ذخیرهٔ تنظیمات این نمایه انجام نشد.
+Starting tunnel…	در حال راه‌اندازی تونل…
+Add at least one app for this split-tunnel mode.	برای این حالت، دست‌کم یک برنامه انتخاب کنید.
+Low latency active	حالت تأخیر کم فعال است
+Tunnel active	تونل فعال است
+Connection cancelled	اتصال لغو شد
+Could not connect	اتصال برقرار نشد
+Stopping…	در حال قطع اتصال…
+Disconnect reported an error	خطا هنگام قطع اتصال
+Could not disconnect	قطع اتصال انجام نشد
+Testing…	در حال آزمون…
+Waiting for the first sample	در انتظار نخستین پاسخ
+Failed	ناموفق
+Timeout	بی‌پاسخ
+Timed out	مهلت پاسخ تمام شد
+Probe failed	آزمون ناموفق بود
+REALITY verification failed	اعتبارسنجی REALITY انجام نشد
+{0} ms	{0} میلی‌ثانیه
+Median {0}  ·  {1}/{2} probes failed	میانه: {0}، ناموفق: {1} از {2}
+Engine stopped	موتور متوقف شد
+Hummingbird is in the tray	هامینگ‌برد در ناحیه اعلان‌هاست
+Right-click its icon for connection controls and Exit.	برای کنترل اتصال یا خروج، روی آیکون هامینگ‌برد راست‌کلیک کنید.
+A VPN window is already running. Close the earlier build before opening Hummingbird.	یک نسخه از برنامه در حال اجراست. پیش از باز کردن هامینگ‌برد، از نسخهٔ قبلی خارج شوید.
+Hummingbird	هامینگ‌برد
+Language	زبان
+Could not save the language preference.	ذخیرهٔ زبان انتخابی انجام نشد.
+Disconnect to change the display language.	برای تغییر زبان برنامه، ابتدا اتصال را قطع کنید.
+Change language	تغییر زبان
+Search apps and games	جست‌وجوی برنامه‌ها و بازی‌ها
+Search	جست‌وجو
+Installed apps and games	برنامه‌ها و بازی‌های نصب‌شده
+App or game	برنامه یا بازی
+Type	نوع
+Apply selection	اعمال انتخاب‌ها
+Cancel	لغو
+Apps and games	برنامه‌ها و بازی‌ها
+Could not scan for apps. Close Apps and try again.	جست‌وجوی برنامه‌ها انجام نشد. این پنجره را ببندید و دوباره تلاش کنید.
+Finding installed apps and games…	در حال یافتن برنامه‌ها و بازی‌های نصب‌شده…
+App	برنامه
+Steam game	بازی استیم
+Epic game	بازی اپیک
+Xbox game	بازی ایکس‌باکس
+Microsoft Store	فروشگاه مایکروسافت
+VLESS or VMess share link	پیوند اشتراک ‎VLESS‎ یا ‎VMess‎
+Name (optional)	نام (اختیاری)
+Uses the name from the link if left blank	اگر خالی بماند، نام از پیوند گرفته می‌شود
+Show	نمایش
+Save profile	ذخیرهٔ نمایه
+Replacement link (leave blank to keep current)	پیوند جایگزین (برای حفظ پیوند فعلی، خالی بگذارید)
+Could not save to Windows profile storage. Check access to the profile storage folder.	ذخیرهٔ نمایه در ویندوز انجام نشد. دسترسی به پوشهٔ ذخیرهٔ نمایه‌ها را بررسی کنید.
+Paste a vless:// or vmess:// share link.	یک پیوند اشتراک ‎VLESS‎ یا ‎VMess‎ وارد کنید.
+This VLESS encryption option is unsupported.	این گزینهٔ رمزنگاری VLESS پشتیبانی نمی‌شود.
+This VLESS flow is unsupported.	این نوع جریان VLESS پشتیبانی نمی‌شود.
+The VMess link must contain a JSON profile.	پیوند VMess باید حاوی یک نمایهٔ JSON باشد.
+Invalid VMess alter ID.	شناسهٔ جایگزین VMess نامعتبر است.
+Invalid VMess JSON in the share link.	ساختار JSON در پیوند VMess نامعتبر است.
+Invalid VMess share link. Expected a Base64-encoded JSON profile.	پیوند VMess نامعتبر است. پیوند باید حاوی نمایهٔ JSON با کدگذاری Base64 باشد.
+The profile needs a valid server address and port.	نمایه باید نشانی و پورت معتبر سرور داشته باشد.
+The profile needs a valid UUID.	نمایه باید یک UUID معتبر داشته باشد.
+This transport header type is unsupported.	این نوع سربرگ انتقال پشتیبانی نمی‌شود.
+This transport is unsupported by the prototype.	این روش انتقال پشتیبانی نمی‌شود.
+This gRPC mode is unsupported.	این حالت gRPC پشتیبانی نمی‌شود.
+This TLS security mode is unsupported.	این حالت امنیتی TLS پشتیبانی نمی‌شود.
+This profile disables TLS certificate verification. Use a verified profile.	این نمایه اعتبارسنجی گواهی TLS را غیرفعال می‌کند. از نمایه‌ای با اعتبارسنجی فعال استفاده کنید.
+REALITY requires an SNI and a public key.	برای REALITY، مقدار SNI و کلید عمومی لازم است.
+Extract the entire Hummingbird ZIP, including the {0} engine folder.	همهٔ فایل‌های ZIP هامینگ‌برد، از جمله پوشهٔ موتور {0} را استخراج کنید.
+Low latency mode requires a VLESS TCP REALITY profile without a Vision flow.	حالت تأخیر کم به نمایهٔ ‎VLESS TCP REALITY‎ بدون جریان ‎Vision‎ نیاز دارد.
+Extract the entire ZIP to use the Xray engine for low latency mode.	برای استفاده از موتور Xray در حالت تأخیر کم، همهٔ فایل‌های ZIP را استخراج کنید.
+Could not reserve separate local ports. Click Connect to retry.	اختصاص پورت‌های محلی جداگانه ممکن نبود. برای تلاش دوباره، دکمهٔ اتصال را بزنید.
+Windows could not start Hummingbird's virtual network adapter after a retry. Restart Windows and try again.	ویندوز پس از تلاش دوباره نتوانست رابط شبکهٔ مجازی هامینگ‌برد را راه‌اندازی کند. ویندوز را راه‌اندازی مجدد کنید و دوباره تلاش کنید.
+{0} exited during startup (code {1}).	موتور {0} هنگام راه‌اندازی متوقف شد (کد {1}).
+{0} did not start within 18 seconds.	موتور {0} تا ۱۸ ثانیه راه‌اندازی نشد.
+Connect to see live traffic	برای دیدن ترافیک، متصل شوید
+Live Hummingbird download and upload speeds	سرعت لحظه‌ای دریافت و ارسال هامینگ‌برد
+Reading traffic counters…	در حال دریافت آمار ترافیک…
+Download {0}, {1} this session. Upload {2}, {3} this session.	دریافت: {0}، حجم این اتصال: {1}. ارسال: {2}، حجم این اتصال: {3}.
+Live traffic	ترافیک لحظه‌ای
+Connected for {0}	مدت اتصال: {0}
+{0}d {1}	{0} روز و {1}
+Download (Mbps)	دریافت (مگابیت‌برثانیه)
+Upload (Mbps)	ارسال (مگابیت‌برثانیه)
+{0} this session	{0} در این اتصال
+60 seconds ago	۶۰ ثانیه پیش
+Now	اکنون
+{0} Mbps	{0} مگابیت‌برثانیه
+{0} GB	{0} گیگابایت
+{0} MB	{0} مگابایت
+{0} KB	{0} کیلوبایت
+{0} B	{0} بایت

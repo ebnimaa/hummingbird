@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
-using System.Globalization;
 
 namespace LinkTunnel;
 
@@ -15,13 +14,16 @@ internal sealed class TrafficGraph : Control
     private readonly Font value = new("Segoe UI", 21, FontStyle.Bold);
     private readonly Font small = new("Segoe UI", 9);
     private readonly Queue<(long Time, TrafficRate Rate)> history = new();
-    private string emptyMessage = "Connect to see live traffic";
+    private string emptyMessage = L.T("Connect to see live traffic");
+    private TrafficCounters? totals;
+    private TimeSpan? uptime;
 
     public TrafficGraph()
     {
         Dock = DockStyle.Fill;
+        RightToLeft = RightToLeft.No;
         BackColor = DashboardTheme.Background;
-        AccessibleName = "Live Hummingbird download and upload speeds";
+        AccessibleName = L.T("Live Hummingbird download and upload speeds");
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw
             | ControlStyles.UserPaint, true);
     }
@@ -29,17 +31,32 @@ internal sealed class TrafficGraph : Control
     public void Reset(bool connected)
     {
         history.Clear();
-        emptyMessage = connected ? "Reading traffic counters…" : "Connect to see live traffic";
+        totals = null;
+        uptime = connected ? TimeSpan.Zero : null;
+        emptyMessage = connected ? L.T("Reading traffic counters…") : L.T("Connect to see live traffic");
         AccessibleDescription = emptyMessage;
         Invalidate();
     }
 
-    public void Append(long time, TrafficRate rate)
+    public void SetUptime(TimeSpan elapsed)
     {
-        history.Enqueue((time, rate));
-        while (history.TryPeek(out var oldest) && Age(oldest.Time, time) > HistorySeconds)
-            history.Dequeue();
-        AccessibleDescription = $"Download {FormatRate(rate.Download)}. Upload {FormatRate(rate.Upload)}.";
+        uptime = elapsed;
+        Invalidate();
+    }
+
+    public void UpdateTraffic(TrafficCounters counters, TrafficRate? rate)
+    {
+        totals = counters;
+        if (rate is { } speed)
+        {
+            history.Enqueue((counters.Timestamp, speed));
+            while (history.TryPeek(out var oldest) && Age(oldest.Time, counters.Timestamp) > HistorySeconds)
+                history.Dequeue();
+        }
+        var current = history.Count == 0 ? default : history.Last().Rate;
+        AccessibleDescription = L.F("Download {0}, {1} this session. Upload {2}, {3} this session.",
+            FormatRate(current.Download), FormatBytes(counters.DownloadBytes),
+            FormatRate(current.Upload), FormatBytes(counters.UploadBytes));
         Invalidate();
     }
 
@@ -57,17 +74,28 @@ internal sealed class TrafficGraph : Control
         var dpi = DeviceDpi / 96f;
         var inset = 21 * dpi;
         var metricY = 66 * dpi;
-        Put(g, "Live traffic", title, Color.White, inset, 18 * dpi);
-        Put(g, "ROUTED TRAFFIC", small, Subtle, inset, 45 * dpi);
+        var leading = L.Persian ? Width - inset : inset;
+        var second = L.Persian ? Width / 2f - 6 * dpi : Math.Max(170 * dpi, Width * .50f);
+        Put(g, L.T("Live traffic"), title, Color.White, leading, 18 * dpi, L.Persian);
+        if (uptime is { } elapsed)
+        {
+            var clock = L.Digits(elapsed.ToString(@"hh\:mm\:ss"));
+            var time = elapsed.TotalDays >= 1 ? L.F("{0}d {1}", L.Number((int)elapsed.TotalDays), clock) : clock;
+            Put(g, L.F("Connected for {0}", time), small, Subtle, leading, 45 * dpi, L.Persian);
+        }
 
         var current = history.Count > 0 ? history.Last().Rate : new TrafficRate();
-        Put(g, "Download", small, DownloadColor, inset, metricY);
-        Put(g, FormatRate(current.Download), value, Color.White, inset, metricY + 18 * dpi);
-        var second = Math.Max(170 * dpi, Width * .50f);
-        Put(g, "Upload", small, UploadColor, second, metricY);
-        Put(g, FormatRate(current.Upload), value, Color.White, second, metricY + 18 * dpi);
+        Put(g, L.Persian ? L.T("Download (Mbps)") : "Download", small, DownloadColor, leading, metricY, L.Persian);
+        Put(g, FormatMetric(current.Download), value, Color.White, leading, metricY + 18 * dpi, L.Persian);
+        Put(g, L.Persian ? L.T("Upload (Mbps)") : "Upload", small, UploadColor, second, metricY, L.Persian);
+        Put(g, FormatMetric(current.Upload), value, Color.White, second, metricY + 18 * dpi, L.Persian);
+        if (totals is { } counters)
+        {
+            Put(g, L.F("{0} this session", FormatBytes(counters.DownloadBytes)), small, Subtle, leading, metricY + 49 * dpi, L.Persian);
+            Put(g, L.F("{0} this session", FormatBytes(counters.UploadBytes)), small, Subtle, second, metricY + 49 * dpi, L.Persian);
+        }
 
-        var plot = RectangleF.FromLTRB(inset, 129 * dpi, Width - 87 * dpi, Height - 48 * dpi);
+        var plot = RectangleF.FromLTRB(inset, 148 * dpi, Width - 87 * dpi, Height - 48 * dpi);
         if (plot.Width < 20 || plot.Height < 45)
             return;
         var peak = history.Count == 0 ? 0 : history.Max(sample => Math.Max(sample.Rate.Download, sample.Rate.Upload));
@@ -77,7 +105,8 @@ internal sealed class TrafficGraph : Control
         {
             var y = plot.Top + plot.Height * row / 4f;
             g.DrawLine(grid, plot.Left, y, plot.Right, y);
-            var label = FormatRate(ceiling * (4 - row) / 4d);
+            var speed = ceiling * (4 - row) / 4d;
+            var label = L.Persian ? L.Number(speed * 8 / 1_000_000, "0.###") : FormatRate(speed);
             Put(g, label, small, Subtle, plot.Right + 8 * dpi, y - 8 * dpi);
         }
         for (var column = 0; column < 4; column++)
@@ -98,8 +127,8 @@ internal sealed class TrafficGraph : Control
             Put(g, emptyMessage, small, Subtle, plot.Left + (plot.Width - size.Width) / 2,
                 plot.Top + (plot.Height - size.Height) / 2);
         }
-        Put(g, "60 seconds ago", small, Subtle, plot.Left, plot.Bottom + 10 * dpi);
-        Put(g, "Now", small, Subtle, plot.Right - g.MeasureString("Now", small).Width, plot.Bottom + 10 * dpi);
+        Put(g, L.T("60 seconds ago"), small, Subtle, plot.Left, plot.Bottom + 10 * dpi);
+        Put(g, L.T("Now"), small, Subtle, plot.Right - g.MeasureString(L.T("Now"), small).Width, plot.Bottom + 10 * dpi);
     }
 
     private void DrawSeries(Graphics g, RectangleF plot, long now, double ceiling, Color color, bool upload)
@@ -137,12 +166,31 @@ internal sealed class TrafficGraph : Control
     }
 
     internal static string FormatRate(double bytesPerSecond) =>
-        (bytesPerSecond * 8 / 1_000_000).ToString("0.###", CultureInfo.CurrentCulture) + " Mbps";
+        L.F("{0} Mbps", L.Number(bytesPerSecond * 8 / 1_000_000, "0.###"));
 
-    private static void Put(Graphics graphics, string text, Font font, Color color, float x, float y)
+    private static string FormatMetric(double bytesPerSecond) =>
+        L.Persian ? L.Number(bytesPerSecond * 8 / 1_000_000, "0.###") : FormatRate(bytesPerSecond);
+
+    internal static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_000_000_000 => L.F("{0} GB", L.Number(bytes / 1_000_000_000d, "0.##")),
+        >= 1_000_000 => L.F("{0} MB", L.Number(bytes / 1_000_000d, "0.##")),
+        >= 1_000 => L.F("{0} KB", L.Number(bytes / 1_000d, "0.##")),
+        _ => L.F("{0} B", L.Number(bytes))
+    };
+
+    private static void Put(Graphics graphics, string text, Font font, Color color, float x, float y, bool alignRight = false)
     {
         using var brush = new SolidBrush(color);
-        graphics.DrawString(text, font, brush, x, y);
+        if (!L.Persian)
+        {
+            graphics.DrawString(text, font, brush, x, y);
+            return;
+        }
+        using var format = new StringFormat(StringFormatFlags.DirectionRightToLeft | StringFormatFlags.NoWrap);
+        var size = graphics.MeasureString(text, font, PointF.Empty, format);
+        var bounds = new RectangleF(alignRight ? x - size.Width : x, y, size.Width, size.Height + 2);
+        graphics.DrawString(text, font, brush, bounds, format);
     }
 
     protected override void Dispose(bool disposing)

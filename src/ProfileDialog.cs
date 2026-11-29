@@ -2,37 +2,39 @@ namespace LinkTunnel;
 
 internal sealed class ProfileDialog : Form
 {
-    public ProfileDialog(Action<string, string> save)
+    public ProfileDialog(Action<string, string> save, SavedProfile? existing = null)
     {
-        Text = "Add profile";
+        Text = existing is null ? L.T("Add profile") : L.T("Edit profile");
         ClientSize = new Size(560, 253);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowOnly;
         Font = new Font("Segoe UI", 10);
         DashboardTheme.StyleWindow(this);
+        L.Apply(this);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
 
         var link = new TextBox
         {
-            AccessibleName = "VLESS or VMess share link", Dock = DockStyle.Fill,
-            MaxLength = 32768, UseSystemPasswordChar = true
+            AccessibleName = L.T("VLESS or VMess share link"), Dock = DockStyle.Fill,
+            MaxLength = 32768, UseSystemPasswordChar = true, RightToLeft = RightToLeft.No
         };
         var name = new TextBox
         {
-            AccessibleName = "Name (optional)", Dock = DockStyle.Fill,
-            MaxLength = 80, PlaceholderText = "Uses the name from the link if left blank"
+            AccessibleName = L.T("Name (optional)"), Dock = DockStyle.Fill,
+            MaxLength = 80, PlaceholderText = L.T("Uses the name from the link if left blank"),
+            Text = existing?.Name ?? ""
         };
-        var reveal = new CheckBox { Text = "Show", AutoSize = true, MinimumSize = new Size(53, 0), Anchor = AnchorStyles.Left };
+        var reveal = new CheckBox { Text = L.T("Show"), AutoSize = true, MinimumSize = new Size(53, 0), Anchor = AnchorStyles.Left };
         DashboardTheme.StyleInput(link);
         DashboardTheme.StyleInput(name);
         DashboardTheme.StyleCheckBox(reveal);
         reveal.CheckedChanged += (_, _) => link.UseSystemPasswordChar = !reveal.Checked;
         var error = new Label { AutoSize = true, ForeColor = DashboardTheme.Error, MaximumSize = new Size(505, 0) };
-        var add = new Button { Text = "Save profile", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var add = new Button { Text = L.T("Save profile"), AutoSize = true };
+        var cancel = new Button { Text = L.T("Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
         DashboardTheme.StyleButton(add, primary: true);
         DashboardTheme.StyleButton(cancel);
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
@@ -44,13 +46,15 @@ internal sealed class ProfileDialog : Form
         };
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var heading = DashboardTheme.Label("Add profile", 17, true);
+        var heading = DashboardTheme.Label(Text, 17, true);
         form.Controls.Add(heading, 0, 0);
         form.SetColumnSpan(heading, 2);
-        form.Controls.Add(DashboardTheme.Label("VLESS or VMess share link"), 0, 1);
+        form.Controls.Add(DashboardTheme.Label(existing is null
+            ? L.T("VLESS or VMess share link")
+            : L.T("Replacement link (leave blank to keep current)")), 0, 1);
         form.Controls.Add(link, 0, 2);
         form.Controls.Add(reveal, 1, 2);
-        var nameLabel = DashboardTheme.Label("Name (optional)");
+        var nameLabel = DashboardTheme.Label(L.T("Name (optional)"));
         nameLabel.Margin = new Padding(0, 8, 0, 2);
         form.Controls.Add(nameLabel, 0, 3);
         form.Controls.Add(name, 0, 4);
@@ -63,7 +67,7 @@ internal sealed class ProfileDialog : Form
 
         AcceptButton = add;
         CancelButton = cancel;
-        ActiveControl = link;
+        ActiveControl = existing is null ? link : name;
         add.Click += (_, _) =>
         {
             try
@@ -74,7 +78,7 @@ internal sealed class ProfileDialog : Form
             catch (FormatException e) { error.Text = e.Message; }
             catch (Exception e) when (ProfileStore.IsStorageError(e))
             {
-                error.Text = "Could not save to Windows profile storage. Check access to the profile storage folder.";
+                error.Text = L.T("Could not save to Windows profile storage. Check access to the profile storage folder.");
             }
         };
     }
