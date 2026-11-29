@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace LinkTunnel;
 
 internal sealed record SavedProfile(Guid Id, string Name, string Link, SplitMode Mode = SplitMode.All,
-    AppTarget[]? SelectedApps = null, bool LowLatency = false);
+    AppTarget[]? SelectedApps = null, bool LowLatency = false, bool WarpEnabled = false, WarpProfile? Warp = null);
 
 internal sealed record SavedProfiles(SavedProfile[] Profiles, Guid? SelectedId)
 {
@@ -33,7 +33,11 @@ internal sealed class ProfileStore(string filePath)
             if (saved?.Profiles is null || saved.Profiles.Any(profile => profile is null || profile.Id == Guid.Empty
                 || string.IsNullOrWhiteSpace(profile.Name) || string.IsNullOrWhiteSpace(profile.Link)
                 || !Enum.IsDefined(profile.Mode) || profile.SelectedApps?.Any(app => app is null
-                    || string.IsNullOrWhiteSpace(app.Name) || string.IsNullOrWhiteSpace(app.Pattern)) == true)
+                    || string.IsNullOrWhiteSpace(app.Name) || string.IsNullOrWhiteSpace(app.Pattern)) == true
+                || profile.WarpEnabled && profile.Warp is null
+                || profile.Warp is { } warp && (string.IsNullOrWhiteSpace(warp.PrivateKey)
+                    || string.IsNullOrWhiteSpace(warp.PeerPublicKey) || string.IsNullOrWhiteSpace(warp.Endpoint)
+                    || warp.Addresses is not { Length: > 0 } || warp.AllowedIPs is not { Length: > 0 }))
                 || saved.Profiles.Select(profile => profile.Id).Distinct().Count() != saved.Profiles.Length)
                 throw new InvalidDataException("The saved profile list is invalid.");
             return saved;

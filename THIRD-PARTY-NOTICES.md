@@ -15,3 +15,9 @@ The package includes `engine/sing-box.exe` and its accompanying `engine/libcrone
 The package includes `engine/xray/xray.exe` from the official Windows x64 release, with its Mozilla Public License 2.0 text in `engine/xray/LICENSE`.
 
 [Official release](https://github.com/XTLS/Xray-core/releases/tag/v26.7.11) · [Corresponding Xray source](https://github.com/XTLS/Xray-core/tree/v26.7.11)
+
+## wgcf 2.3.1
+
+The package includes `engine/wgcf/wgcf.exe` from the official Windows amd64 release. Hummingbird invokes it locally to register a Cloudflare WARP device and generate a WireGuard profile. Its MIT license is in `engine/wgcf/LICENSE`.
+
+[Official release](https://github.com/ViRb3/wgcf/releases/tag/v2.3.1) · [Corresponding wgcf source](https://github.com/ViRb3/wgcf/tree/v2.3.1)

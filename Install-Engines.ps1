@@ -48,6 +48,30 @@ try {
             Copy-Item -LiteralPath (Join-Path (Join-Path $extracted $engine.Folder) $name) -Destination $target -Force
         }
     }
+    $wgcfFileName = 'wgcf_2.3.1_windows_amd64.exe'
+    $wgcfBinary = Join-Path $temporary $wgcfFileName
+    if ($ArchiveDirectory) {
+        Copy-Item -LiteralPath (Join-Path $ArchiveDirectory $wgcfFileName) -Destination $wgcfBinary
+    } else {
+        Write-Host 'Downloading wgcf...'
+        Invoke-WebRequest -Uri 'https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_windows_amd64.exe' -UseBasicParsing -OutFile $wgcfBinary -TimeoutSec 120
+    }
+    if ((Get-FileHash -LiteralPath $wgcfBinary -Algorithm SHA256).Hash -ne 'E222FD9443D7CB3264D825A3E86967797FC9C938507C5D93E3CC21E4AED11DCC') {
+        throw 'SHA-256 mismatch for wgcf.'
+    }
+    $wgcfLicense = Join-Path $temporary 'wgcf-LICENSE'
+    if ($ArchiveDirectory) {
+        Copy-Item -LiteralPath (Join-Path $ArchiveDirectory 'wgcf-LICENSE') -Destination $wgcfLicense
+    } else {
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/ViRb3/wgcf/v2.3.1/LICENSE' -UseBasicParsing -OutFile $wgcfLicense -TimeoutSec 120
+    }
+    if ((Get-FileHash -LiteralPath $wgcfLicense -Algorithm SHA256).Hash -ne '6F59111D0CB4D443C0CDA4B85932C1F93A32137E31903B24877899E44E5D4A07') {
+        throw 'SHA-256 mismatch for wgcf license.'
+    }
+    $wgcfTarget = Join-Path $Destination 'engine\wgcf'
+    New-Item -ItemType Directory -Path $wgcfTarget -Force | Out-Null
+    Copy-Item -LiteralPath $wgcfBinary -Destination (Join-Path $wgcfTarget 'wgcf.exe') -Force
+    Copy-Item -LiteralPath $wgcfLicense -Destination (Join-Path $wgcfTarget 'LICENSE') -Force
     Write-Host 'Engines installed. Open Hummingbird.exe to get started.'
 } finally {
     $resolved = [IO.Path]::GetFullPath($temporary)

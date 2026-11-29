@@ -27,6 +27,10 @@ internal sealed partial class MainWindow
         apps.SelectionMode = SelectionMode.None;
         DashboardTheme.StyleCheckBox(lowLatency);
         lowLatency.Margin = new Padding(0, 7, 0, 1);
+        DashboardTheme.StyleCheckBox(warp);
+        DashboardTheme.StyleButton(warpSetup);
+        warp.Margin = new Padding(0, 7, 0, 1);
+        warpSetup.Margin = new Padding(0, 2, 0, 2);
         splitInfo.MaximumSize = new Size(280, 0);
         samples.MaximumSize = new Size(350, 0);
         probeSummary.MaximumSize = new Size(350, 0);
@@ -114,13 +118,25 @@ internal sealed partial class MainWindow
 
     private Control BuildProfileCard()
     {
-        var card = new DashboardCard(1, 5) { AutoSize = true, Margin = new Padding(0, 0, 0, 14) };
+        var card = new DashboardCard(1, 6) { AutoSize = true, Margin = new Padding(0, 0, 0, 14) };
         card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         card.Controls.Add(profileLabel, 0, 0);
         card.Controls.Add(profiles, 0, 1);
         card.Controls.Add(Buttons(addProfile, editProfile, removeProfile), 0, 2);
         card.Controls.Add(lowLatency, 0, 3);
-        card.Controls.Add(connect, 0, 4);
+        var warpRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty
+        };
+        warpRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        warpRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        warpRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        warp.Dock = DockStyle.Fill;
+        warpSetup.Anchor = AnchorStyles.Right;
+        warpRow.Controls.Add(warp, 0, 0);
+        warpRow.Controls.Add(warpSetup, 1, 0);
+        card.Controls.Add(warpRow, 0, 4);
+        card.Controls.Add(connect, 0, 5);
         return card;
     }
 

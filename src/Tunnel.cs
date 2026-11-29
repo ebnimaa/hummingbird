@@ -24,18 +24,21 @@ internal sealed class Tunnel : ITunnelSession
     public const string InterfaceName = "LinkTunnel";
     public static string EnginePath => Path.Combine(AppContext.BaseDirectory, "engine", "sing-box.exe");
     private readonly int port;
+    private readonly int? warpProbePort;
     private readonly string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private readonly EngineLog? log;
     private readonly HttpClient probeClient;
+    private readonly HttpClient? warpProbeClient;
     private long recentRealityError;
     private Process? process;
     private Process? accelerator;
     private SafeFileHandle? job;
     private CoreTrafficReader? trafficReader;
 
-    private Tunnel(int port, EngineLog? log)
+    private Tunnel(int port, EngineLog? log, int? warpProbePort)
     {
         this.port = port;
+        this.warpProbePort = warpProbePort;
         this.log = log;
         var proxy = new WebProxy($"socks5://127.0.0.1:{port}")
         {
@@ -50,6 +53,22 @@ internal sealed class Tunnel : ITunnelSession
         {
             Timeout = TimeSpan.FromSeconds(5)
         };
+        if (warpProbePort is { } probePort)
+        {
+            var warpProxy = new WebProxy($"socks5://127.0.0.1:{probePort}")
+            {
+                Credentials = new NetworkCredential("probe", password)
+            };
+            warpProbeClient = new HttpClient(new SocketsHttpHandler
+            {
+                Proxy = warpProxy,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+            })
+            {
+                Timeout = TimeSpan.FromSeconds(6)
+            };
+        }
     }
 
     private static int[] ReservePorts(int count)
@@ -77,14 +96,15 @@ internal sealed class Tunnel : ITunnelSession
     public bool Running => process is { HasExited: false } && accelerator is not { HasExited: true };
 
     public static async Task<Tunnel> ConnectAsync(Dictionary<string, object> profile, SplitMode mode, AppTarget[] apps,
-        bool useLowLatency, CancellationToken token = default, EngineLog? log = null, string? spiderX = null)
+        bool useLowLatency, CancellationToken token = default, EngineLog? log = null, string? spiderX = null,
+        WarpProfile? warp = null)
     {
         token.ThrowIfCancellationRequested();
         if (!File.Exists(EnginePath))
             throw new FileNotFoundException(L.F("Extract the entire Hummingbird ZIP, including the {0} engine folder.",
                 L.Ltr("sing-box " + Version)));
-        var ports = ReservePorts(useLowLatency ? 4 : 2);
-        var tunnel = new Tunnel(ports[0], log);
+        var ports = ReservePorts((useLowLatency ? 4 : 2) + (warp is null ? 0 : 1));
+        var tunnel = new Tunnel(ports[0], log, warp is null ? null : ports[^1]);
         try
         {
             // Capture Windows' answer before the TUN takes over DNS. Keep the hostname
@@ -109,7 +129,7 @@ internal sealed class Tunnel : ITunnelSession
             async Task StartTunAsync(string interfaceName)
             {
                 var config = MakeConfig(profile, mode, patterns, tunnel.port, tunnel.password, addresses,
-                    lowLatency, stats, interfaceName);
+                    lowLatency, stats, interfaceName, warp, tunnel.warpProbePort);
                 tunnel.process = MakeProcess(EnginePath, ["run", "--disable-color", "-c", "stdin"]);
                 await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started", token);
             }
@@ -147,7 +167,8 @@ internal sealed class Tunnel : ITunnelSession
 
     internal static string MakeConfig(Dictionary<string, object> profile, SplitMode mode, string[] patterns,
         int port, string password, IPAddress[]? serverAddresses = null, LowLatency? lowLatency = null,
-        TrafficEndpoint? traffic = null, string interfaceName = InterfaceName)
+        TrafficEndpoint? traffic = null, string interfaceName = InterfaceName, WarpProfile? warp = null,
+        int? warpProbePort = null)
     {
         var rules = new List<object>
         {
@@ -156,6 +177,18 @@ internal sealed class Tunnel : ITunnelSession
             new { inbound = "system", ip_is_private = true, action = "route", outbound = "direct" },
             new { inbound = "system", network = "icmp", action = "reject" }
         };
+        if (warpProbePort is > 0)
+            rules.Add(new { inbound = "warp-probe", action = "route", outbound = "warp" });
+        rules.Add(new { inbound = "system", process_name = new[] { "wgcf.exe" }, network = "tcp", action = "route",
+            outbound = lowLatency is null ? "tunnel" : "accelerated" });
+        if (warp is not null)
+        {
+            rules.Add(new { inbound = "system", process_name = WarpProfile.SpotifyProcesses, action = "route", outbound = "warp" });
+            rules.Add(new { inbound = "system", action = "sniff" });
+            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 6, action = "route", outbound = "warp" });
+            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 4, action = "reject" });
+            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.AiDomains, action = "route", outbound = "warp" });
+        }
         if (mode != SplitMode.All && patterns.Length > 0)
         {
             if (mode == SplitMode.Include && lowLatency is not null)
@@ -180,6 +213,15 @@ internal sealed class Tunnel : ITunnelSession
         // tunnel for that shared DNS traffic, independently of the per-app data routes.
         dnsServers.Add(new { type = "https", tag = "remote", server = "1.1.1.1", detour = "tunnel",
             tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
+        var dnsRules = new List<object>();
+        if (warp is not null)
+        {
+            dnsServers.Add(new { type = "https", tag = "warp-remote", server = "1.1.1.1", detour = "warp",
+                tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
+            dnsRules.Add(new { process_name = WarpProfile.SpotifyProcesses, action = "route", server = "warp-remote" });
+            dnsRules.Add(new { domain_suffix = WarpProfile.GeminiDomains, action = "route", server = "warp-remote", strategy = "ipv6_only" });
+            dnsRules.Add(new { domain_suffix = WarpProfile.AiDomains, action = "route", server = "warp-remote" });
+        }
         var inbounds = new List<object>
         {
             new { type = "tun", tag = "system", interface_name = interfaceName,
@@ -188,6 +230,11 @@ internal sealed class Tunnel : ITunnelSession
             new { type = "socks", tag = "latency", listen = "127.0.0.1", listen_port = port,
                 users = new[] { new { username = "probe", password } } }
         };
+        if (warpProbePort is > 0)
+        {
+            inbounds.Add(new { type = "socks", tag = "warp-probe", listen = "127.0.0.1", listen_port = warpProbePort,
+                users = new[] { new { username = "probe", password } } });
+        }
         var outbounds = new List<object> { outbound, new { type = "direct", tag = "direct" } };
         if (lowLatency is not null)
         {
@@ -201,6 +248,29 @@ internal sealed class Tunnel : ITunnelSession
             outbounds.Add(new { type = "socks", tag = "accelerated", server = "127.0.0.1", server_port = lowLatency.XrayPort,
                 username = "mux", password });
         }
+        var endpoints = new List<object>();
+        if (warp is not null)
+        {
+            var endpoint = warp.Endpoint;
+            var separator = endpoint.LastIndexOf(':');
+            var host = endpoint[..separator].Trim('[', ']');
+            var endpointPort = int.Parse(endpoint[(separator + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+            var peer = new Dictionary<string, object>
+            {
+                ["address"] = host,
+                ["port"] = endpointPort,
+                ["public_key"] = warp.PeerPublicKey,
+                ["allowed_ips"] = warp.AllowedIPs,
+                ["persistent_keepalive_interval"] = warp.Keepalive
+            };
+            if (warp.Reserved is { Length: 3 })
+                peer["reserved"] = warp.Reserved;
+            endpoints.Add(new
+            {
+                type = "wireguard", tag = "warp", system = false, mtu = warp.Mtu,
+                address = warp.Addresses, private_key = warp.PrivateKey, peers = new[] { peer }, detour = "tunnel"
+            });
+        }
         return JsonSerializer.Serialize(new
         {
             log = new { level = "info" },
@@ -208,9 +278,10 @@ internal sealed class Tunnel : ITunnelSession
             {
                 clash_api = new { external_controller = $"127.0.0.1:{traffic.Port}", secret = traffic.Secret }
             },
-            dns = new { servers = dnsServers, final = "remote" },
+            dns = new { servers = dnsServers, rules = dnsRules, final = "remote" },
             inbounds,
             outbounds,
+            endpoints,
             route = new { rules, final = mode == SplitMode.Include ? "direct" : "tunnel",
                 auto_detect_interface = true, default_domain_resolver = "remote" }
         });
@@ -305,6 +376,13 @@ internal sealed class Tunnel : ITunnelSession
 
     private sealed class TunSetupException(string message) : InvalidOperationException(message);
 
+    internal Task<WarpProfile> RegisterWarpAsync(CancellationToken token = default)
+    {
+        if (!Running)
+            throw new InvalidOperationException(L.T("Connect to your VPN before registering WARP."));
+        return WarpRegistration.RegisterAsync(token);
+    }
+
     public async Task<double> ProbeAsync(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Head, "https://www.google.com/generate_204");
@@ -325,6 +403,57 @@ internal sealed class Tunnel : ITunnelSession
                 throw new HttpRequestException("REALITY verification failed", e);
             throw;
         }
+    }
+
+    public async Task<string> GetWarpExitIpAsync(CancellationToken token)
+    {
+        if (warpProbeClient is null)
+            throw new InvalidOperationException(L.T("WARP is not active."));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://www.cloudflare.com/cdn-cgi/trace");
+        using var response = await warpProbeClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, token);
+        response.EnsureSuccessStatusCode();
+        var trace = await response.Content.ReadAsStringAsync(token);
+        string? ip = null;
+        string? warp = null;
+        foreach (var rawLine in trace.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = rawLine.IndexOf('=');
+            if (separator <= 0)
+                continue;
+            var key = rawLine[..separator];
+            var value = rawLine[(separator + 1)..].Trim();
+            if (key.Equals("ip", StringComparison.Ordinal))
+                ip = value;
+            else if (key.Equals("warp", StringComparison.Ordinal))
+                warp = value;
+        }
+        if (!string.Equals(warp, "on", StringComparison.Ordinal))
+            throw new HttpRequestException(L.T("WARP IP check did not go through WARP."));
+        if (ip is null || !IPAddress.TryParse(ip, out _))
+            throw new HttpRequestException(L.T("WARP IP check returned an invalid response."));
+        return ip;
+    }
+
+    public async Task<bool> IsGeminiAccessibleAsync(CancellationToken token)
+    {
+        if (warpProbeClient is null)
+            throw new InvalidOperationException(L.T("WARP is not active."));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://gemini.google.com/");
+        request.Headers.UserAgent.ParseAdd("Mozilla/5.0");
+        using var response = await warpProbeClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            token);
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            var location = response.Headers.Location;
+            if (location is null)
+                return false;
+            var uri = location.IsAbsoluteUri ? location : new Uri(request.RequestUri!, location);
+            return !uri.Host.Equals("www.google.com", StringComparison.OrdinalIgnoreCase)
+                || !uri.AbsolutePath.StartsWith("/sorry/", StringComparison.OrdinalIgnoreCase);
+        }
+        return response.IsSuccessStatusCode;
     }
 
     public Task<TrafficCounters?> ReadTrafficAsync() => trafficReader?.ReadAsync() ?? Task.FromResult<TrafficCounters?>(null);
@@ -361,6 +490,7 @@ internal sealed class Tunnel : ITunnelSession
     {
         trafficReader?.Dispose();
         probeClient.Dispose();
+        warpProbeClient?.Dispose();
         var child = process;
         process = null;
         var mux = accelerator;

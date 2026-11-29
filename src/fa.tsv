@@ -139,3 +139,69 @@ Now	اکنون
 {0} MB	{0} مگابایت
 {0} KB	{0} کیلوبایت
 {0} B	{0} بایت
+WARP for AI sites and Spotify	WARP برای سایت‌های هوش مصنوعی و اسپاتیفای
+WARP setup…	تنظیمات WARP…
+WARP setup	تنظیمات WARP
+WARP profile	نمایهٔ WARP
+Generate a profile with wgcf register and wgcf generate, then paste wgcf-profile.conf below.	با دستورهای wgcf register و wgcf generate یک نمایه بسازید و محتوای wgcf-profile.conf را در کادر زیر بچسبانید.
+Save WARP	ذخیرهٔ WARP
+AI domains and Spotify use WARP; other apps follow split settings.	دامنه‌های هوش مصنوعی و اسپاتیفای از WARP استفاده می‌کنند؛ سایر برنامه‌ها از تنظیمات تفکیکی پیروی می‌کنند.
+WARP + tunnel active	WARP و تونل فعال هستند
+The WARP profile is missing {0}.	فیلد {0} در نمایهٔ WARP موجود نیست.
+The WARP profile contains an invalid address.	نمایهٔ WARP نشانی نامعتبر دارد.
+The WARP profile contains invalid allowed IPs.	نمایهٔ WARP بازهٔ IP مجاز نامعتبر دارد.
+The WARP profile contains an invalid endpoint.	نمایهٔ WARP نقطهٔ پایانی نامعتبر دارد.
+The WARP profile contains an invalid endpoint port.	نمایهٔ WARP پورت نقطهٔ پایانی نامعتبر دارد.
+The WARP profile contains an invalid MTU.	نمایهٔ WARP مقدار MTU نامعتبر دارد.
+The WARP profile contains an invalid keepalive value.	نمایهٔ WARP مقدار keepalive نامعتبر دارد.
+The WARP profile contains invalid reserved bytes.	نمایهٔ WARP بایت‌های reserved نامعتبر دارد.
+The WARP profile contains an invalid {0}.	نمایهٔ WARP مقدار {0} نامعتبر دارد.
+The WARP profile contains an invalid endpoint host.	نمایهٔ WARP میزبان نقطهٔ پایانی نامعتبر دارد.
+Register automatically	ثبت‌نام خودکار
+Connect to your VPN first, then register automatically. You can also import a wgcf profile below.	ابتدا به VPN خود متصل شوید، سپس ثبت‌نام خودکار را انجام دهید. می‌توانید نمایهٔ wgcf را نیز در کادر زیر وارد کنید.
+Register automatically through the active VPN, or paste a wgcf profile below.	ثبت‌نام خودکار از طریق VPN فعال، یا چسباندن نمایهٔ wgcf در کادر زیر.
+Connect to your VPN before registering WARP.	پیش از ثبت‌نام WARP به VPN خود متصل شوید.
+Applying WARP…	در حال اعمال WARP…
+Hummingbird will create a free Cloudflare WARP device registration. Do you agree to Cloudflare's Terms of Service? https://www.cloudflare.com/application/terms/	هامینگ‌برد یک ثبت‌نام رایگان دستگاه WARP در کلودفلر ایجاد می‌کند. با شرایط خدمات کلودفلر موافقید؟ https://www.cloudflare.com/application/terms/
+WARP registration	ثبت‌نام WARP
+Registering WARP…	در حال ثبت‌نام WARP…
+WARP registration timed out.	مهلت ثبت‌نام WARP تمام شد.
+Could not reach Cloudflare to register WARP.	اتصال به کلودفلر برای ثبت‌نام WARP برقرار نشد.
+Cloudflare returned an unexpected WARP registration response.	کلودفلر پاسخ غیرمنتظره‌ای برای ثبت‌نام WARP داد.
+Cloudflare WARP registration failed (HTTP {0}).	ثبت‌نام WARP در کلودفلر ناموفق بود (HTTP {0}).
+Cloudflare WARP did not return a WireGuard configuration.	کلودفلر تنظیمات WireGuard را برای WARP برنگرداند.
+Cloudflare WARP response is missing {0}.	پاسخ کلودفلر WARP فاقد {0} است.
+Cloudflare WARP did not return a tunnel address.	کلودفلر نشانی تونل WARP را برنگرداند.
+Cloudflare WARP did not return a WireGuard endpoint.	کلودفلر نقطهٔ پایانی WireGuard برای WARP را برنگرداند.
+Cloudflare WARP returned an invalid endpoint.	کلودفلر نقطهٔ پایانی نامعتبری برای WARP برگرداند.
+Cloudflare WARP returned an invalid endpoint port.	کلودفلر پورت نامعتبری برای نقطهٔ پایانی WARP برگرداند.
+Could not start sing-box to generate WARP keys.	اجرای sing-box برای ساخت کلیدهای WARP ممکن نشد.
+Could not generate WARP keys (sing-box exit code {0}).	ساخت کلیدهای WARP ممکن نشد (کد خروج sing-box: {0}).
+sing-box did not return a WARP keypair.	‎sing-box جفت‌کلید WARP را برنگرداند.
+Extract the entire Hummingbird ZIP, including the sing-box engine folder.	برای استفاده از موتور sing-box، همهٔ فایل‌های ZIP هامینگ‌برد را استخراج کنید.
+WARP registration engine is missing. Extract the entire Hummingbird ZIP.	موتور ثبت‌نام WARP موجود نیست. همهٔ فایل‌های ZIP هامینگ‌برد را استخراج کنید.
+WARP registration did not create a WireGuard profile.	ثبت‌نام WARP نمایهٔ WireGuard ایجاد نکرد.
+Could not start the WARP registration engine.	اجرای موتور ثبت‌نام WARP ممکن نشد.
+WARP registration failed: {0}	ثبت‌نام WARP ناموفق بود: {0}
+Find working WARP IP	یافتن IP کارآمد WARP
+Current WARP IP: {0}	IP فعلی WARP: {0}
+Checking WARP IP…	در حال بررسی IP تصدری WARP…
+WARP IP unavailable	IP تصدری WARP در دسترس نیست
+Finding a working WARP exit…	در حال یافتن خروجی کارآمد WARP…
+Trying {0} of {1}…	تلاش {0} از {1}…
+Could not verify the WARP IP. Retrying…	تأیید IP تصدری WARP ممکن نشد. تلاش دوباره…
+Could not verify the WARP IP.	تأیید IP تصدری WARP ممکن نشد.
+Gemini is already reachable through WARP.	جمینای در حال حاضر از مسیر WARP در دسترس است.
+Gemini is reachable through WARP at {0}.	جمینای از مسیر WARP با IP {0} در دسترس است.
+WARP IP changed to {0}, but Gemini is still blocked.	IP تصدری WARP به {0} تغییر کرد، اما جمینای همچنان مسدود است.
+Google still blocked this WARP exit. Retrying…	گوگل همچنان این خروجی WARP را مسدود کرده است. تلاش دوباره…
+Google still blocked this WARP exit.	گوگل همچنان این خروجی WARP را مسدود کرده است.
+WARP exit search cancelled.	جست‌وجوی خروجی WARP لغو شد.
+Could not find a WARP exit that Gemini accepts after 5 tries.	پس از ۵ تلاش، خروجی WARP قابل‌قبولی برای جمینای پیدا نشد.
+Select a profile before refreshing WARP.	پیش از یافتن خروجی WARP، یک نمایه انتخاب کنید.
+Could not save the working WARP exit.	ذخیرهٔ خروجی کارآمد WARP ممکن نشد.
+Connect to your VPN before refreshing WARP.	پیش از تازه‌سازی WARP به VPN خود متصل شوید.
+Could not reconnect WARP.	اتصال مجدد WARP برقرار نشد.
+WARP is not active.	WARP فعال نیست.
+WARP IP check did not go through WARP.	بررسی IP تصدری WARP از مسیر WARP عبور نکرد.
+WARP IP check returned an invalid response.	بررسی IP تصدری WARP پاسخ نامعتبری برگرداند.

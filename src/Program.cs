@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.Win32;
 
 namespace LinkTunnel;
@@ -60,6 +61,8 @@ internal sealed partial class MainWindow : Form
     private readonly Label probeSummary = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
     private readonly Label splitInfo = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
     private readonly CheckBox lowLatency = new() { Text = L.T("Low latency (VLESS REALITY)"), AutoSize = true };
+    private readonly CheckBox warp = new() { Text = L.T("WARP for AI sites and Spotify"), AutoSize = true };
+    private readonly Button warpSetup = new() { Text = L.T("WARP setup…"), AutoSize = true };
     private readonly System.Windows.Forms.Timer monitor = new() { Interval = 1000 };
     private readonly TrafficMonitor traffic = new();
     private readonly TrafficGraph graph = new();
@@ -124,6 +127,8 @@ internal sealed partial class MainWindow : Form
 
         mode.SelectedIndexChanged += (_, _) => SaveProfileSettings();
         lowLatency.CheckedChanged += (_, _) => SaveProfileSettings();
+        warp.CheckedChanged += (_, _) => WarpCheckedChanged();
+        warpSetup.Click += async (_, _) => await ConfigureWarpAsync();
         addProfile.Click += (_, _) => { using var dialog = new ProfileDialog(AddSavedProfile); ShowSettingsDialog(dialog); };
         editProfile.Click += (_, _) => EditSavedProfile();
         removeProfile.Click += (_, _) => RemoveSavedProfile();
@@ -161,6 +166,8 @@ internal sealed partial class MainWindow : Form
         addProfile.Enabled = editable && profilesAvailable;
         editProfile.Enabled = removeProfile.Enabled = profiles.Enabled && hasProfile;
         lowLatency.Enabled = editable && hasProfile;
+        warp.Enabled = editable && hasProfile;
+        warpSetup.Enabled = ready && hasProfile;
         chooseApps.Enabled = editable && hasProfile;
         appCount.Text = L.F("{0} selected", L.Number(apps.Items.Count));
         logsButton.Enabled = !exitRequested;
@@ -171,7 +178,9 @@ internal sealed partial class MainWindow : Form
             : tunnel is null ? L.T("Connect") : L.T("Disconnect");
         test.Enabled = ready && tunnel is not null;
         test.Text = probe is null ? L.T("Start test") : L.T("Stop test");
-        splitInfo.Text = split ? L.T("Windows DNS uses the tunnel in both split modes.")
+        splitInfo.Text = warp.Checked
+            ? L.T("AI domains and Spotify use WARP; other apps follow split settings.")
+            : split ? L.T("Windows DNS uses the tunnel in both split modes.")
             : L.T("All apps use the tunnel.");
         status.BackColor = tunnel is null ? DashboardTheme.Input : DashboardTheme.ActiveBackground;
         status.ForeColor = tunnel is null ? DashboardTheme.Muted : DashboardTheme.Active;
@@ -219,6 +228,7 @@ internal sealed partial class MainWindow : Form
                 ? Array.Find(savedProfiles.Profiles, profile => profile.Id == entry.Id) : null;
             mode.SelectedIndex = (int)(selected?.Mode ?? SplitMode.All);
             lowLatency.Checked = selected?.LowLatency ?? false;
+            warp.Checked = selected?.WarpEnabled == true && selected.Warp is not null;
             apps.Items.Clear();
             apps.Items.AddRange(selected?.SelectedApps ?? []);
         }
@@ -236,14 +246,15 @@ internal sealed partial class MainWindow : Form
         ShowSavedProfiles(replaceItems);
     }
 
-    private void TryCommitProfiles(SavedProfiles next, bool replaceItems = true)
+    private bool TryCommitProfiles(SavedProfiles next, bool replaceItems = true)
     {
-        try { CommitProfiles(next, replaceItems); }
+        try { CommitProfiles(next, replaceItems); return true; }
         catch (Exception e) when (ProfileStore.IsStorageError(e))
         {
             ShowSavedProfiles();
             L.Message(this, L.T("Could not update the saved profiles. Check access to the profile storage folder."),
                 L.T("Saved profiles"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
     }
 
@@ -335,7 +346,9 @@ internal sealed partial class MainWindow : Form
         {
             Mode = (SplitMode)mode.SelectedIndex,
             SelectedApps = apps.Items.Cast<AppTarget>().ToArray(),
-            LowLatency = lowLatency.Checked
+            LowLatency = lowLatency.Checked,
+            WarpEnabled = warp.Checked && current.Warp is not null,
+            Warp = current.Warp
         };
         var next = savedProfiles with
         {
@@ -353,6 +366,76 @@ internal sealed partial class MainWindow : Form
             ShowSavedProfiles();
             L.Message(this, L.T("Could not save the settings for this profile."), L.T("Saved profiles"),
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void WarpCheckedChanged()
+    {
+        if (restoringProfile || profiles.SelectedItem is not SavedProfile selected)
+            return;
+        var current = savedProfiles.Profiles.Single(profile => profile.Id == selected.Id);
+        if (!warp.Checked)
+        {
+            SaveProfileSettings();
+            return;
+        }
+        if (current.Warp is not null)
+        {
+            SaveProfileSettings();
+            return;
+        }
+        using var dialog = new WarpDialog(null);
+        if (ShowSettingsDialog(dialog) == DialogResult.OK && dialog.Result is { } configured)
+        {
+            var replacement = current with { Warp = configured, WarpEnabled = true };
+            TryCommitProfiles(savedProfiles with
+            {
+                Profiles = savedProfiles.Profiles.Select(profile => profile.Id == current.Id ? replacement : profile).ToArray(),
+                SelectedId = current.Id
+            }, replaceItems: false);
+            return;
+        }
+        restoringProfile = true;
+        try { warp.Checked = false; }
+        finally { restoringProfile = false; }
+        RefreshControls();
+    }
+
+    private async Task ConfigureWarpAsync()
+    {
+        if (profiles.SelectedItem is not SavedProfile selected)
+            return;
+        var current = savedProfiles.Profiles.Single(profile => profile.Id == selected.Id);
+        var active = tunnel;
+        Func<CancellationToken, Task<WarpProfile>>? registerWarp = active is Tunnel singBox
+            ? token => singBox.RegisterWarpAsync(token)
+            : null;
+        Func<CancellationToken, Task<string>>? getWarpIp = active is Tunnel warpTunnel && current.WarpEnabled
+            ? warpTunnel.GetWarpExitIpAsync
+            : null;
+        Func<CancellationToken, IProgress<string>, Task<string>>? refreshWarp =
+            active is Tunnel && current.WarpEnabled
+                ? (token, progress) => RefreshWarpIpAsync(progress, token)
+                : null;
+        using var dialog = new WarpDialog(current.Warp, registerWarp, getWarpIp, refreshWarp);
+        if (ShowSettingsDialog(dialog) != DialogResult.OK)
+            return;
+        var latest = savedProfiles.Profiles.Single(profile => profile.Id == selected.Id);
+        var replacement = dialog.Removed
+            ? latest with { Warp = null, WarpEnabled = false }
+            : dialog.Result is { } configured ? latest with { Warp = configured, WarpEnabled = true } : latest;
+        if (!TryCommitProfiles(savedProfiles with
+            {
+                Profiles = savedProfiles.Profiles.Select(profile => profile.Id == current.Id ? replacement : profile).ToArray(),
+                SelectedId = current.Id
+            }, replaceItems: false))
+            return;
+        if (tunnel is not null)
+        {
+            status.Text = L.T("Applying WARP…");
+            RefreshControls();
+            await DisconnectAsync(L.T("Disconnected"));
+            await ToggleConnectionAsync();
         }
     }
 
@@ -383,16 +466,20 @@ internal sealed partial class MainWindow : Form
         return connectionOperation;
     }
 
-    private async Task ToggleConnectionAsync()
+    private async Task ToggleConnectionAsync(
+        CancellationToken cancellationToken = default,
+        bool reportErrors = true,
+        WarpProfile? warpOverride = null)
     {
         if (tunnel is not null)
         {
             await DisconnectAsync(L.T("Disconnected"));
             return;
         }
-        if (profiles.SelectedItem is not SavedProfile selectedProfile)
+        if (profiles.SelectedItem is not SavedProfile selectedEntry)
             return;
-        using var cancellation = new CancellationTokenSource();
+        var selectedProfile = savedProfiles.Profiles.Single(profile => profile.Id == selectedEntry.Id);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         busy = true;
         startup = cancellation;
         status.Text = L.T("Starting tunnel…");
@@ -404,10 +491,11 @@ internal sealed partial class MainWindow : Form
                 throw new InvalidOperationException(L.T("Add at least one app for this split-tunnel mode."));
             var parsed = Profile.Parse(selectedProfile.Link);
             var choices = apps.Items.Cast<AppTarget>().ToArray();
+            var warpProfile = warpOverride ?? (selectedProfile.WarpEnabled ? selectedProfile.Warp : null);
             var active = customConnectTunnel is not null
                 ? await customConnectTunnel(parsed, selected, choices, lowLatency.Checked, cancellation.Token)
                 : await Tunnel.ConnectAsync(parsed, selected, choices, lowLatency.Checked, cancellation.Token,
-                    engineLog, Profile.ExtractSpiderX(selectedProfile.Link));
+                    engineLog, Profile.ExtractSpiderX(selectedProfile.Link), warpProfile);
             if (cancellation.IsCancellationRequested)
             {
                 await active.DisposeAsync();
@@ -415,7 +503,8 @@ internal sealed partial class MainWindow : Form
             }
             tunnel = active;
             connectedAt = Stopwatch.GetTimestamp();
-            status.Text = lowLatency.Checked ? L.T("Low latency active") : L.T("Tunnel active");
+            status.Text = warpProfile is not null ? L.T("WARP + tunnel active")
+                : lowLatency.Checked ? L.T("Low latency active") : L.T("Tunnel active");
             latency.Text = L.T("— ms");
             samples.Text = L.T("No samples");
             probeSummary.Text = "";
@@ -429,7 +518,8 @@ internal sealed partial class MainWindow : Form
         catch (Exception e)
         {
             status.Text = L.T("Disconnected");
-            ReportConnectionError(L.T("Could not connect"), e.Message);
+            if (reportErrors)
+                ReportConnectionError(L.T("Could not connect"), e.Message);
         }
         finally
         {
@@ -437,6 +527,92 @@ internal sealed partial class MainWindow : Form
             busy = false;
             RefreshControls();
         }
+    }
+
+    private async Task<string> RefreshWarpIpAsync(IProgress<string> progress, CancellationToken token)
+    {
+        const int maxAttempts = 5;
+        if (tunnel is not Tunnel active)
+            throw new InvalidOperationException(L.T("Connect to your VPN before refreshing WARP."));
+        if (profiles.SelectedItem is not SavedProfile selectedEntry)
+            throw new InvalidOperationException(L.T("Select a profile before refreshing WARP."));
+        var selectedProfile = savedProfiles.Profiles.Single(profile => profile.Id == selectedEntry.Id);
+        var warp = selectedProfile.Warp ?? throw new InvalidOperationException(L.T("WARP is not active."));
+        var originalIp = await active.GetWarpExitIpAsync(token);
+        progress.Report(L.F("Current WARP IP: {0}", L.Ltr(originalIp)));
+        bool currentGeminiAccessible;
+        try
+        {
+            currentGeminiAccessible = await active.IsGeminiAccessibleAsync(token);
+        }
+        catch (Exception e) when (!token.IsCancellationRequested &&
+            e is (HttpRequestException or TaskCanceledException or IOException or InvalidOperationException))
+        {
+            currentGeminiAccessible = false;
+        }
+        if (currentGeminiAccessible)
+        {
+            progress.Report(L.T("Gemini is already reachable through WARP."));
+            return originalIp;
+        }
+        var rotateEndpoints = warp.Endpoint.StartsWith("engage.cloudflareclient.com:", StringComparison.OrdinalIgnoreCase)
+            || warp.Endpoint.StartsWith("162.159.192.1:", StringComparison.Ordinal);
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            progress.Report(L.F("Trying {0} of {1}…", L.Number(attempt), L.Number(maxAttempts)));
+            var endpoint = rotateEndpoints ? WarpProfile.CloudflareEndpoints[(attempt - 1) % WarpProfile.CloudflareEndpoints.Length] : warp.Endpoint;
+            var candidateWarp = warp with { Endpoint = endpoint };
+            await DisconnectAsync(L.T("Disconnected"));
+            token.ThrowIfCancellationRequested();
+            await ToggleConnectionAsync(token, reportErrors: false, warpOverride: candidateWarp);
+            token.ThrowIfCancellationRequested();
+            if (tunnel is not Tunnel reconnected)
+                throw new InvalidOperationException(L.T("Could not reconnect WARP."));
+            string newIp;
+            try
+            {
+                newIp = await reconnected.GetWarpExitIpAsync(token);
+            }
+            catch (Exception e) when (!token.IsCancellationRequested &&
+                e is (HttpRequestException or TaskCanceledException or IOException or InvalidOperationException))
+            {
+                progress.Report(attempt < maxAttempts
+                    ? L.T("Could not verify the WARP IP. Retrying…")
+                    : L.T("Could not verify the WARP IP."));
+                continue;
+            }
+            bool geminiAccessible;
+            try
+            {
+                geminiAccessible = await reconnected.IsGeminiAccessibleAsync(token);
+            }
+            catch (Exception e) when (!token.IsCancellationRequested &&
+                e is (HttpRequestException or TaskCanceledException or IOException or InvalidOperationException))
+            {
+                geminiAccessible = false;
+            }
+            if (geminiAccessible)
+            {
+                var updatedProfile = selectedProfile with { Warp = candidateWarp, WarpEnabled = true };
+                if (!TryCommitProfiles(savedProfiles with
+                {
+                    Profiles = savedProfiles.Profiles.Select(profile => profile.Id == selectedProfile.Id ? updatedProfile : profile).ToArray(),
+                    SelectedId = selectedProfile.Id
+                }, replaceItems: false))
+                    throw new InvalidOperationException(L.T("Could not save the working WARP exit."));
+                progress.Report(L.F("Gemini is reachable through WARP at {0}.", L.Ltr(newIp)));
+                return newIp;
+            }
+            if (!IPAddress.Parse(originalIp).Equals(IPAddress.Parse(newIp)))
+                progress.Report(L.F("WARP IP changed to {0}, but Gemini is still blocked.", L.Ltr(newIp)));
+            progress.Report(attempt < maxAttempts
+                ? L.T("Google still blocked this WARP exit. Retrying…")
+                : L.T("Google still blocked this WARP exit."));
+            if (attempt < maxAttempts)
+                await Task.Delay(750, token);
+        }
+        throw new InvalidOperationException(L.T("Could not find a WARP exit that Gemini accepts after 5 tries."));
     }
 
     private async Task DisconnectAsync(string result)

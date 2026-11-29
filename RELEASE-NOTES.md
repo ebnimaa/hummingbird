@@ -1,12 +1,15 @@
-# Hummingbird v1.3.0
+# Hummingbird v1.3.1
 
-- **Ready-to-run Windows x64 Bundled ZIP:** Now self-contained (no separate .NET 8 Desktop Runtime install required) and bundles `sing-box` 1.13.14 and `Xray` 26.7.11. Just download, extract, and open **Hummingbird.exe**.
-- **LAN & private network bypass:** Local routers, NAS devices, printers, dev servers, and LAN addresses now route directly while connected.
-- **More reliable connection startup:** Uses the system's local DNS resolver for server bootstrap (fixing networks where `1.1.1.1` is blocked/throttled), reserves loopback ports atomically, suppresses console flashes, and tears down the Wintun adapter cleanly on Windows shutdown/restart and sleep/wake.
-- **Wider VLESS/VMess link support:** Accepts `xtls-rprx-vision-udp443`, non-hyphenated UUIDs, `allowInsecure=1`/`true`, and REALITY `spx` (`spiderX`) in Low latency mode.
-- **Custom app & folder browsing:** Added **Browse .exe…** and **Browse folder…** buttons to the split-tunnel app picker for portable apps and custom launchers.
-- **Live engine logs:** View, copy, and clear live `sing-box` and `Xray` output from the window header or tray menu (English & Persian).
+- **Selective Cloudflare WARP chaining:** AI domains and the Windows Spotify processes can use WARP after the active VLESS/VMess proxy, while other traffic keeps following the profile's normal split-tunnel route.
+- **Connect-first automatic registration:** Connect to the VPN first, then open **WARP setup** and choose **Register automatically**. Hummingbird runs the bundled wgcf helper through the active VPN, saves the WARP profile, and reconnects with the WARP chain enabled.
+- **Encrypted WARP credentials:** WARP profiles are stored per Hummingbird profile using the existing Windows DPAPI protection.
+- **WARP exit tools:** WARP setup shows the current WARP exit IP and includes **Find working WARP IP**, which tests Gemini through WARP, reconnects up to five times while rotating Cloudflare WARP ingress addresses, stops when Gemini responds without Google's `/sorry/` block, and saves the working ingress.
+- **Gemini stays on WARP:** Gemini uses IPv6-only DNS and stale Gemini IPv4 connections are rejected. No Gemini exclusion or direct-route bypass was added.
+- **Bundled wgcf 2.3.1:** The Windows x64 Bundled ZIP now includes the registration helper and its license.
+- **Persian UI:** All WARP setup, registration, progress, success, and failure messages are translated.
+
+Consumer WARP uses shared exit addresses, so Google can still block all exits assigned during a five-attempt search. The proxy server must relay the UDP traffic required by WireGuard.
 
 To update, choose **Exit** from the old Hummingbird tray menu before opening the new build. Your existing profiles load from your Windows account.
 
-[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.3.0/THIRD-PARTY-NOTICES.md)
+[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.3.1/THIRD-PARTY-NOTICES.md)
