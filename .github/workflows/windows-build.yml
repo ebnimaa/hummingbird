@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'Install-Engines.ps1'
       - '.github/workflows/windows-build.yml'
   pull_request:
     branches: [main]
     paths:
       - 'src/**'
+      - 'Install-Engines.ps1'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
@@ -26,7 +28,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Build Windows x64
+      - name: Build Windows x64 (unsigned binaries)
         run: dotnet publish src/LinkTunnel.csproj -c Release -r win-x64 --self-contained false -o publish
       - uses: actions/upload-artifact@v4
         with:
@@ -36,4 +38,14 @@ jobs:
             publish/Hummingbird.dll
             publish/Hummingbird.deps.json
             publish/Hummingbird.runtimeconfig.json
+          if-no-files-found: error
+      - name: Build ready-to-run portable package
+        run: |
+          dotnet publish src/LinkTunnel.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o portable
+          pwsh -NoProfile -ExecutionPolicy Bypass -File Install-Engines.ps1 -Destination portable
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hummingbird-Windows-x64
+          path: portable
           if-no-files-found: error
