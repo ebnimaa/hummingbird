@@ -1,246 +1,223 @@
-using System.Text.Json;
-
 namespace LinkTunnel;
 
 internal sealed class WarpDialog : Form
 {
-    public WarpProfile? Result { get; private set; }
-    public bool Removed { get; private set; }
-    private CancellationTokenSource? refreshCancellation;
-
-    public WarpDialog(
-        WarpProfile? existing,
-        Func<CancellationToken, Task<WarpProfile>>? registerWarp = null,
-        Func<CancellationToken, Task<string>>? getWarpIp = null,
-        Func<CancellationToken, IProgress<string>, Task<string>>? refreshWarp = null)
+    private readonly TextBox config = new()
     {
-        Text = L.T("WARP setup");
-        ClientSize = new Size(650, 500);
+        Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle,
+        Font = new Font("Consolas", 9.5f), RightToLeft = RightToLeft.No
+    };
+    private readonly Label status = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
+    private readonly Button register = new() { Text = L.T("Register automatically") };
+    private readonly Button refresh = new() { Text = L.T("Find working WARP IP") };
+    private readonly Button remove = new() { Text = L.T("Remove") };
+    private readonly Button save = new() { Text = L.T("Save") };
+    private readonly Button cancel = new() { Text = L.T("Cancel"), DialogResult = DialogResult.Cancel };
+    private readonly Func<CancellationToken, Task<WarpProfile>>? registerWarp;
+    private readonly Func<Action<string>, CancellationToken, Task<WarpProfile?>>? refreshWarpIp;
+    private readonly string[]? preservedCustomDomains;
+    private CancellationTokenSource? operation;
+    public WarpProfile? Profile { get; private set; }
+    public bool Removed { get; private set; }
+    public bool SavedDirectly { get; private set; }
+
+    public WarpDialog(WarpProfile? existing, Func<CancellationToken, Task<WarpProfile>>? registerWarp,
+        Func<Action<string>, CancellationToken, Task<WarpProfile?>>? refreshWarpIp = null)
+    {
+        this.registerWarp = registerWarp;
+        this.refreshWarpIp = refreshWarpIp;
+        preservedCustomDomains = existing?.CustomDomains;
+        Profile = existing;
+        Text = L.T("WARP configuration");
+        StartPosition = FormStartPosition.CenterParent;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        MinimumSize = new Size(560, 440);
+        ClientSize = new Size(600, 480);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 10);
-        DashboardTheme.StyleWindow(this);
         L.Apply(this);
-        StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MinimizeBox = MaximizeBox = ShowInTaskbar = false;
-
-        var profile = new TextBox
-        {
-            AccessibleName = L.T("WARP profile"), Dock = DockStyle.Fill, Multiline = true,
-            AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, WordWrap = false,
-            Font = new Font("Consolas", 9.5f), RightToLeft = RightToLeft.No,
-            Text = existing?.ToWgcf() ?? ""
-        };
-        DashboardTheme.StyleInput(profile);
-        var error = new Label { AutoSize = true, ForeColor = DashboardTheme.Error, MaximumSize = new Size(590, 0) };
-        var warpIp = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
-        var refreshStatus = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
-        warpIp.MaximumSize = new Size(590, 0);
-        refreshStatus.MaximumSize = new Size(590, 0);
-        var save = new Button { Text = L.T("Save WARP"), AutoSize = true };
-        var refresh = new Button
-        {
-            Text = L.T("Find working WARP IP"), AutoSize = true,
-            Enabled = existing is not null && getWarpIp is not null && refreshWarp is not null
-        };
-        var register = new Button
-        {
-            Text = L.T("Register automatically"), AutoSize = true,
-            Enabled = existing is null && registerWarp is not null
-        };
-        var remove = new Button { Text = L.T("Remove"), AutoSize = true, Enabled = existing is not null };
-        var cancel = new Button { Text = L.T("Cancel"), AutoSize = true };
+        DashboardTheme.StyleWindow(this);
+        DashboardTheme.StyleInput(config);
+        DashboardTheme.StyleButton(register, primary: existing is null);
         DashboardTheme.StyleButton(refresh);
-        DashboardTheme.StyleButton(register, primary: true);
-        DashboardTheme.StyleButton(save);
         DashboardTheme.StyleButton(remove);
-        DashboardTheme.StyleButton(cancel);
-        var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        actions.Controls.AddRange([refresh, register, save, remove, cancel]);
-        var form = new TableLayoutPanel
+        DashboardTheme.StyleButton(save, primary: existing is not null);
+        DashboardTheme.StyleButton(cancel, subtle: true);
+        if (existing is not null)
         {
-            AutoSize = true, Dock = DockStyle.Top, ColumnCount = 1, RowCount = 7,
-            Padding = new Padding(18, 12, 18, 12)
-        };
-        form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var heading = DashboardTheme.Label(Text, 17, true);
-        form.Controls.Add(heading, 0, 0);
-        form.Controls.Add(DashboardTheme.Label(registerWarp is null
-            ? L.T("Connect to your VPN first, then register automatically. You can also import a wgcf profile below.")
-            : L.T("Register automatically through the active VPN, or paste a wgcf profile below."), 9,
-            color: DashboardTheme.Muted), 0, 1);
-        var input = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1, Height = 250 };
-        input.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        input.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        input.Controls.Add(profile, 0, 0);
-        form.Controls.Add(input, 0, 2);
-        form.Controls.Add(warpIp, 0, 3);
-        form.Controls.Add(error, 0, 4);
-        form.Controls.Add(refreshStatus, 0, 5);
-        form.Controls.Add(actions, 0, 6);
-        Controls.Add(form);
+            config.Text = existing.ToWgcf();
+            register.Text = L.T("Re-register WARP");
+        }
+        status.MaximumSize = new Size(560, 0);
 
-        AcceptButton = save;
+        var note = DashboardTheme.Label(
+            L.T("Paste a WireGuard WARP configuration (wgcf-profile.conf) or register a new WARP profile through your active VPN."),
+            9, color: DashboardTheme.Muted);
+        note.MaximumSize = new Size(560, 0);
+
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true,
+            BackColor = DashboardTheme.Background, Margin = new Padding(0, 4, 0, 2)
+        };
+        actions.Controls.AddRange([register, refresh]);
+
+        var footer = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false, BackColor = DashboardTheme.Background, Margin = new Padding(0, 6, 0, 0)
+        };
+        footer.Controls.AddRange([cancel, save, remove]);
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
+            Padding = new Padding(18, 16, 18, 14), BackColor = DashboardTheme.Background
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(note, 0, 0);
+        layout.Controls.Add(actions, 0, 1);
+        layout.Controls.Add(config, 0, 2);
+        layout.Controls.Add(status, 0, 3);
+        layout.Controls.Add(footer, 0, 4);
+        Controls.Add(layout);
+
         CancelButton = cancel;
-        ActiveControl = profile;
-        Shown += async (_, _) =>
-        {
-            if (getWarpIp is null)
-                return;
-            warpIp.Text = L.T("Checking WARP IP…");
-            try
-            {
-                var ip = await getWarpIp(CancellationToken.None);
-                if (!IsDisposed)
-                    warpIp.Text = L.F("Current WARP IP: {0}", L.Ltr(ip));
-            }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException
-                or InvalidOperationException or IOException)
-            {
-                if (!IsDisposed)
-                    warpIp.Text = L.T("WARP IP unavailable");
-            }
-            finally
-            {
-                if (!IsDisposed)
-                    refresh.Enabled = existing is not null && refreshWarp is not null;
-            }
-        };
-        FormClosing += (_, e) =>
-        {
-            if (refreshCancellation is not { IsCancellationRequested: false })
-                return;
-            e.Cancel = true;
-            refreshCancellation.Cancel();
-        };
-        cancel.Click += (_, _) =>
-        {
-            if (refreshCancellation is { IsCancellationRequested: false })
-            {
-                refreshCancellation.Cancel();
-                cancel.Enabled = false;
-                return;
-            }
-            DialogResult = DialogResult.Cancel;
-        };
-        register.Click += async (_, _) =>
-        {
-            if (registerWarp is null)
-                return;
-            if (L.Message(this,
-                L.T("Hummingbird will create a free Cloudflare WARP device registration. Do you agree to Cloudflare's Terms of Service? https://www.cloudflare.com/application/terms/"),
-                L.T("WARP registration"), MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return;
-            register.Enabled = save.Enabled = remove.Enabled = refresh.Enabled = cancel.Enabled = false;
-            profile.ReadOnly = true;
-            UseWaitCursor = true;
-            error.ForeColor = DashboardTheme.Muted;
-            error.Text = L.T("Registering WARP…");
-            try
-            {
-                var registered = await registerWarp(CancellationToken.None);
-                profile.Text = registered.ToWgcf();
-                Result = registered;
-                DialogResult = DialogResult.OK;
-            }
-            catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException
-                or IOException or OperationCanceledException or KeyNotFoundException or System.ComponentModel.Win32Exception)
-            {
-                error.ForeColor = DashboardTheme.Error;
-                error.Text = e switch
-                {
-                    OperationCanceledException => L.T("WARP registration timed out."),
-                    HttpRequestException => L.T("Could not reach Cloudflare to register WARP."),
-                    JsonException or KeyNotFoundException => L.T("Cloudflare returned an unexpected WARP registration response."),
-                    _ => e.Message
-                };
-            }
-            finally
-            {
-                UseWaitCursor = false;
-                profile.ReadOnly = false;
-                register.Enabled = existing is null && registerWarp is not null;
-                refresh.Enabled = existing is not null && refreshWarp is not null;
-                save.Enabled = cancel.Enabled = true;
-                remove.Enabled = existing is not null;
-            }
-        };
-        refresh.Click += async (_, _) =>
-        {
-            if (refreshWarp is null)
-                return;
-            refreshCancellation = new CancellationTokenSource();
-            var progress = new Progress<string>(message =>
-            {
-                if (IsDisposed)
-                    return;
-                refreshStatus.Text = message;
-                refreshStatus.ForeColor = DashboardTheme.Muted;
-            });
-            refresh.Enabled = register.Enabled = save.Enabled = remove.Enabled = false;
-            profile.ReadOnly = true;
-            UseWaitCursor = true;
-            error.ForeColor = DashboardTheme.Muted;
-            error.Text = L.T("Finding a working WARP exit…");
-            refreshStatus.Text = L.T("Finding a working WARP exit…");
-            try
-            {
-                var ip = await refreshWarp(refreshCancellation.Token, progress);
-                if (!IsDisposed)
-                {
-                    warpIp.Text = L.F("Current WARP IP: {0}", L.Ltr(ip));
-                    error.ForeColor = DashboardTheme.Active;
-                    error.Text = L.T("Gemini is reachable through WARP.");
-                    refreshStatus.Text = "";
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                if (!IsDisposed)
-                {
-                    error.ForeColor = DashboardTheme.Muted;
-                    error.Text = L.T("WARP exit search cancelled.");
-                    refreshStatus.Text = "";
-                }
-            }
-            catch (Exception e) when (e is HttpRequestException or InvalidOperationException
-                or IOException or System.ComponentModel.Win32Exception)
-            {
-                if (!IsDisposed)
-                {
-                    error.ForeColor = DashboardTheme.Error;
-                    error.Text = e.Message;
-                }
-            }
-            finally
-            {
-                refreshCancellation.Dispose();
-                refreshCancellation = null;
-                if (!IsDisposed)
-                {
-                    UseWaitCursor = false;
-                    profile.ReadOnly = false;
-                    refresh.Enabled = existing is not null && refreshWarp is not null;
-                    register.Enabled = existing is null && registerWarp is not null;
-                    save.Enabled = cancel.Enabled = true;
-                    remove.Enabled = existing is not null;
-                }
-            }
-        };
-        save.Click += (_, _) =>
-        {
-            try
-            {
-                Result = WarpProfile.Parse(profile.Text);
-                DialogResult = DialogResult.OK;
-            }
-            catch (FormatException e) { error.Text = e.Message; }
-        };
+        UpdateState();
+        register.Click += async (_, _) => await RegisterAsync();
+        refresh.Click += async (_, _) => await RefreshIpAsync();
         remove.Click += (_, _) =>
         {
+            Profile = null;
             Removed = true;
             DialogResult = DialogResult.OK;
         };
+        save.Click += (_, _) => Save();
+        FormClosing += (_, _) => operation?.Cancel();
+    }
+
+    private void UpdateState()
+    {
+        var busy = operation is not null;
+        config.Enabled = !busy;
+        register.Enabled = !busy && registerWarp is not null;
+        refresh.Enabled = !busy && refreshWarpIp is not null && Profile is not null;
+        remove.Enabled = !busy && Profile is not null;
+        save.Enabled = !busy;
+        if (!busy && registerWarp is null)
+            status.Text = L.T("Connect to your VPN first to register or rotate WARP automatically, or paste a config above.");
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (registerWarp is null)
+            return;
+        var prompt = Profile is null
+            ? L.T("Registering WARP creates a free Cloudflare WARP profile via Cloudflare's API and agrees to Cloudflare's Terms of Service. Continue?")
+            : L.T("Replace the current WARP profile with a newly registered Cloudflare WARP device? This agrees to Cloudflare's Terms of Service. Continue?");
+        if (L.Message(this, prompt, L.T("Register WARP"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+        operation = new CancellationTokenSource();
+        status.ForeColor = DashboardTheme.Muted;
+        status.Text = L.T("Registering WARP through your VPN…");
+        UpdateState();
+        try
+        {
+            var registered = await registerWarp(operation.Token);
+            if (preservedCustomDomains is { Length: > 0 })
+                registered = registered with { CustomDomains = preservedCustomDomains };
+            Profile = registered;
+            config.Text = registered.ToWgcf();
+            register.Text = L.T("Re-register WARP");
+            status.ForeColor = DashboardTheme.Active;
+            status.Text = L.T("WARP registered. Click Save to apply it.");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception error)
+        {
+            status.ForeColor = DashboardTheme.Error;
+            status.Text = error.Message;
+        }
+        finally
+        {
+            operation.Dispose();
+            operation = null;
+            UpdateState();
+        }
+    }
+
+    private async Task RefreshIpAsync()
+    {
+        if (refreshWarpIp is null)
+            return;
+        operation = new CancellationTokenSource();
+        status.ForeColor = DashboardTheme.Muted;
+        status.Text = L.T("Checking WARP exit IP…");
+        UpdateState();
+        try
+        {
+            var updated = await refreshWarpIp(message =>
+            {
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    try { BeginInvoke(() => { if (!IsDisposed) status.Text = message; }); }
+                    catch (InvalidOperationException) { }
+                }
+            }, operation.Token);
+            if (updated is not null)
+            {
+                Profile = updated;
+                SavedDirectly = true;
+                config.Text = updated.ToWgcf();
+                status.ForeColor = DashboardTheme.Active;
+            }
+            else
+            {
+                status.ForeColor = DashboardTheme.Error;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            status.ForeColor = DashboardTheme.Muted;
+            status.Text = L.T("WARP IP search cancelled.");
+        }
+        catch (Exception error)
+        {
+            status.ForeColor = DashboardTheme.Error;
+            status.Text = error.Message;
+        }
+        finally
+        {
+            operation.Dispose();
+            operation = null;
+            UpdateState();
+        }
+    }
+
+    private void Save()
+    {
+        try
+        {
+            var parsed = WarpProfile.Parse(config.Text);
+            if (preservedCustomDomains is { Length: > 0 })
+                parsed = parsed with { CustomDomains = preservedCustomDomains };
+            Profile = parsed;
+            Removed = false;
+            DialogResult = DialogResult.OK;
+        }
+        catch (FormatException error)
+        {
+            status.ForeColor = DashboardTheme.Error;
+            status.Text = error.Message;
+        }
     }
 }

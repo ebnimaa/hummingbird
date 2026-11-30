@@ -185,15 +185,15 @@ Could not start the WARP registration engine.	اجرای موتور ثبت‌ن�
 WARP registration failed: {0}	ثبت‌نام WARP ناموفق بود: {0}
 Find working WARP IP	یافتن IP کارآمد WARP
 Current WARP IP: {0}	IP فعلی WARP: {0}
-Checking WARP IP…	در حال بررسی IP تصدری WARP…
-WARP IP unavailable	IP تصدری WARP در دسترس نیست
+Checking WARP IP…	در حال بررسی IP خروجی WARP…
+WARP IP unavailable	IP خروجی WARP در دسترس نیست
 Finding a working WARP exit…	در حال یافتن خروجی کارآمد WARP…
 Trying {0} of {1}…	تلاش {0} از {1}…
-Could not verify the WARP IP. Retrying…	تأیید IP تصدری WARP ممکن نشد. تلاش دوباره…
-Could not verify the WARP IP.	تأیید IP تصدری WARP ممکن نشد.
+Could not verify the WARP IP. Retrying…	تأیید IP خروجی WARP ممکن نشد. تلاش دوباره…
+Could not verify the WARP IP.	تأیید IP خروجی WARP ممکن نشد.
 Gemini is already reachable through WARP.	جمینای در حال حاضر از مسیر WARP در دسترس است.
 Gemini is reachable through WARP at {0}.	جمینای از مسیر WARP با IP {0} در دسترس است.
-WARP IP changed to {0}, but Gemini is still blocked.	IP تصدری WARP به {0} تغییر کرد، اما جمینای همچنان مسدود است.
+WARP IP changed to {0}, but Gemini is still blocked.	IP خروجی WARP به {0} تغییر کرد، اما جمینای همچنان مسدود است.
 Google still blocked this WARP exit. Retrying…	گوگل همچنان این خروجی WARP را مسدود کرده است. تلاش دوباره…
 Google still blocked this WARP exit.	گوگل همچنان این خروجی WARP را مسدود کرده است.
 WARP exit search cancelled.	جست‌وجوی خروجی WARP لغو شد.
@@ -203,5 +203,67 @@ Could not save the working WARP exit.	ذخیرهٔ خروجی کارآمد WARP 
 Connect to your VPN before refreshing WARP.	پیش از تازه‌سازی WARP به VPN خود متصل شوید.
 Could not reconnect WARP.	اتصال مجدد WARP برقرار نشد.
 WARP is not active.	WARP فعال نیست.
-WARP IP check did not go through WARP.	بررسی IP تصدری WARP از مسیر WARP عبور نکرد.
-WARP IP check returned an invalid response.	بررسی IP تصدری WARP پاسخ نامعتبری برگرداند.
+WARP IP check did not go through WARP.	بررسی IP خروجی WARP از مسیر WARP عبور نکرد.
+WARP IP check returned an invalid response.	بررسی IP خروجی WARP پاسخ نامعتبری برگرداند.
+WARP timed out. Make sure your proxy server relays UDP.	مهلت WARP تمام شد. مطمئن شوید سرور پروکسی شما ترافیک UDP را منتقل می‌کند.
+Overview	نمای کلی
+Routing	مسیریابی
+Profile	نمایه
+Quick controls	کنترل‌های سریع
+WARP (AI & Spotify)	WARP (هوش مصنوعی و اسپاتیفای)
+Low latency	تأخیر کم
+VLESS REALITY mux	مالتی‌پلکس VLESS REALITY
+All apps	همهٔ برنامه‌ها
+Configure	تنظیمات
+Latency	تأخیر
+Connect to test latency.	برای سنجش تأخیر، متصل شوید.
+Ready to test latency.	آمادهٔ سنجش تأخیر.
+Median: —	میانه: —
+Choose apps…	انتخاب برنامه‌ها…
+Choose which Windows apps use the VPN tunnel or bypass it directly.	برنامه‌های ویندوزی را انتخاب کنید که از تونل VPN عبور کنند یا مستقیماً متصل شوند.
+WARP layer	لایهٔ WARP
+Register WARP	ثبت‌نام WARP
+Re-register	ثبت‌نام مجدد
+Re-register WARP	ثبت‌نام مجدد WARP
+Config…	پیکربندی…
+Extra WARP domains	دامنه‌های اضافی WARP
+Save domains	ذخیرهٔ دامنه‌ها
+AI services (Gemini, ChatGPT, Claude, etc.) and Spotify are routed automatically. Add extra domains separated by commas or new lines.	سرویس‌های هوش مصنوعی (جمینای، ChatGPT، کلود و…) و اسپاتیفای به‌طور خودکار مسیریابی می‌شوند. دامنه‌های اضافی را با کاما یا خط جدید وارد کنید.
+Fix IP	تغییر IP
+Only {0} apps tunneled	فقط {0} برنامه از تونل
+{0} apps bypassed	{0} برنامه خارج از تونل
+Working on WARP…	در حال تنظیم WARP…
+Searching…	در حال جست‌وجو…
+Off · Ready	خاموش · آماده
+Off	خاموش
+WARP off	WARP خاموش
+Saved endpoint: {0}	نقطهٔ پایانی ذخیره‌شده: {0}
+Turn on WARP to route AI sites (Gemini, ChatGPT, Claude) and Spotify through Cloudflare WARP.	برای عبور سایت‌های هوش مصنوعی (جمینای، ChatGPT، کلود) و اسپاتیفای از کلودفلر WARP، آن را روشن کنید.
+Will register on connect	هنگام اتصال ثبت‌نام می‌شود
+Auto-setup	راه‌اندازی خودکار
+WARP will register automatically as soon as your VPN connects.	به‌محض برقراری اتصال VPN، ثبت‌نام WARP به‌طور خودکار انجام می‌شود.
+Ready · Connects with VPN	آماده · هم‌زمان با VPN متصل می‌شود
+Ready	آماده
+Endpoint: {0}	نقطهٔ پایانی: {0}
+WARP check failed.	بررسی WARP ناموفق بود.
+WARP issue	خطای WARP
+Active · {0}	فعال · {0}
+WARP · {0}	WARP · {0}
+Checking…	در حال بررسی…
+Verifying WARP exit IP through the tunnel…	در حال بررسی IP خروجی WARP از مسیر تونل…
+Enable WARP	فعال‌سازی WARP
+Registering WARP creates a free Cloudflare WARP profile via Cloudflare's API and agrees to Cloudflare's Terms of Service. Continue?	ثبت‌نام WARP یک نمایهٔ رایگان کلودفلر WARP از طریق API کلودفلر می‌سازد و به معنای پذیرش شرایط خدمات کلودفلر است. ادامه می‌دهید؟
+Replace the current WARP profile with a newly registered Cloudflare WARP device? This agrees to Cloudflare's Terms of Service. Continue?	نمایهٔ فعلی WARP با یک دستگاه تازه ثبت‌نام‌شدهٔ کلودفلر جایگزین شود؟ این کار به معنای پذیرش شرایط خدمات کلودفلر است. ادامه می‌دهید؟
+Registering WARP through your VPN…	در حال ثبت‌نام WARP از طریق VPN شما…
+WARP registration cancelled.	ثبت‌نام WARP لغو شد.
+Checking WARP…	در حال بررسی WARP…
+Checking WARP exit IP…	در حال بررسی IP خروجی WARP…
+WARP IP search cancelled.	جست‌وجوی IP خروجی WARP لغو شد.
+Current WARP exit did not respond. Rotating endpoint…	خروجی فعلی WARP پاسخ نداد. در حال تغییر نقطهٔ پایانی…
+Trying {0} of {1} ({2})…	تلاش {0} از {1} ({2})…
+Gemini is already reachable through WARP at {0}.	جمینای هم‌اکنون از مسیر WARP با IP {0} در دسترس است.
+WARP configuration	پیکربندی WARP
+Save	ذخیره
+Paste a WireGuard WARP configuration (wgcf-profile.conf) or register a new WARP profile through your active VPN.	تنظیمات WireGuard WARP (فایل wgcf-profile.conf) را اینجا بچسبانید یا از طریق VPN فعال یک نمایهٔ جدید ثبت‌نام کنید.
+Connect to your VPN first to register or rotate WARP automatically, or paste a config above.	برای ثبت‌نام یا تغییر خودکار WARP ابتدا به VPN متصل شوید، یا تنظیمات را در کادر بالا بچسبانید.
+WARP registered. Click Save to apply it.	ثبت‌نام WARP انجام شد. برای اعمال، دکمهٔ ذخیره را بزنید.
