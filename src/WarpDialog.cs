@@ -167,8 +167,11 @@ internal sealed class WarpDialog : Form
         {
             var updated = await refreshWarpIp(message =>
             {
-                if (!IsDisposed)
-                    BeginInvoke(() => status.Text = message);
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    try { BeginInvoke(() => { if (!IsDisposed) status.Text = message; }); }
+                    catch (InvalidOperationException) { }
+                }
             }, operation.Token);
             if (updated is not null)
             {
