@@ -47,7 +47,7 @@ internal sealed partial class MainWindow : Form
     private readonly StatusPill statusPill = new();
     private readonly Button overviewTabButton = new() { Text = L.T("Overview") };
     private readonly Button routingTabButton = new() { Text = L.T("Routing") };
-    private readonly Button menuButton = new() { Text = "⋯" };
+    private readonly Button menuButton = new() { Text = L.T("App menu") };
     private readonly ContextMenuStrip appMenu = new();
     private readonly ToolStripMenuItem menuLogs = new(L.T("Engine logs"));
     private readonly ToolStripMenuItem menuHide = new(L.T("Hide to tray"));
@@ -130,6 +130,7 @@ internal sealed partial class MainWindow : Form
     private bool showedTrayHint;
     private bool dialogOpen;
     private bool restoringProfile;
+    private bool selectedRequiresXray;
     private Guid? pendingWarpProfileId;
     private Task? warpTask;
     private string currentStatusText = L.T("Disconnected");
@@ -166,9 +167,11 @@ internal sealed partial class MainWindow : Form
         BuildLayout();
         SetupMenus();
         SetupTray(showTray);
+        WireSubscriptions();
 
         overviewTabButton.Click += (s, e) => SelectTab(0);
         routingTabButton.Click += (s, e) => SelectTab(1);
+        diagnosticsTabButton.Click += (s, e) => SelectTab(2);
         splitQuickLink.Click += (s, e) => SelectTab(1);
         menuButton.Click += (s, e) => appMenu.Show(menuButton, new Point(0, menuButton.Height));
         profileMenuButton.Click += (s, e) => profileMenu.Show(profileMenuButton, new Point(0, profileMenuButton.Height));
@@ -182,6 +185,8 @@ internal sealed partial class MainWindow : Form
         warpRegisterButton.Click += async (s, e) => await RunWarpActionAsync(() => RegisterWarpInlineAsync());
         warpConfigButton.Click += async (s, e) => await RunWarpActionAsync(ConfigureWarpAsync);
         saveWarpDomains.Click += async (s, e) => await RunWarpActionAsync(SaveWarpDomainsAsync);
+        geminiIpv6Only.CheckedChanged += async (_, _) => await RunWarpActionAsync(SaveGeminiRoutingAsync);
+        compareRoutes.Click += async (_, _) => await ToggleRouteComparisonAsync();
 
         addProfile.Click += (s, e) => { using var dialog = new ProfileDialog(AddSavedProfile); ShowSettingsDialog(dialog); };
         profiles.SelectedIndexChanged += (s, e) =>
@@ -252,7 +257,8 @@ internal sealed partial class MainWindow : Form
         addProfile.Enabled = editable && profilesAvailable;
         profileMenuButton.Enabled = editable && hasProfile;
         editProfileItem.Enabled = removeProfileItem.Enabled = editable && hasProfile;
-        lowLatency.Enabled = editable && hasProfile;
+        lowLatency.Enabled = editable && hasProfile && !selectedRequiresXray;
+        lowLatencySubtext.Text = L.T(selectedRequiresXray ? "Uses Xray for this profile" : "VLESS REALITY mux");
         warpToggle.Enabled = ready && hasProfile;
         warpRoutingToggle.Enabled = ready && hasProfile;
         apps.Enabled = editable && hasProfile;
@@ -288,6 +294,8 @@ internal sealed partial class MainWindow : Form
 
         // WARP status across Overview + Routing
         UpdateWarpPresentation(current, hasWarpProfile, warpOn, warpBusy, ready);
+        RefreshDiagnostics(ready, hasProfile);
+        RefreshSubscriptionControls();
 
         tray.Text = L.T(DashboardTheme.AppName) + " · " + (exitRequested ? L.T("Exiting…") : currentStatusText);
         trayOpen.Enabled = !exitRequested && !dialogOpen;
@@ -432,7 +440,14 @@ internal sealed partial class MainWindow : Form
             }
             var selected = CurrentProfile;
             mode.SelectedIndex = (int)(selected?.Mode ?? SplitMode.All);
-            lowLatency.Checked = selected?.LowLatency ?? false;
+            selectedRequiresXray = false;
+            if (selected is not null)
+            {
+                try { selectedRequiresXray = Profile.RequiresXray(Profile.Parse(selected.Link)); }
+                catch (FormatException) { }
+            }
+            lowLatency.Checked = !selectedRequiresXray && selected?.LowLatency == true;
+            geminiIpv6Only.Checked = selected?.GeminiIpv6Only ?? true;
             var warpChecked = (selected?.WarpEnabled == true && selected.Warp is not null)
                 || HasPendingWarp(selected);
             warpToggle.Checked = warpChecked;
@@ -444,6 +459,8 @@ internal sealed partial class MainWindow : Form
             appList.Items.AddRange(selected?.SelectedApps ?? []);
         }
         finally { restoringProfile = false; }
+        if (replaceItems)
+            ShowSubscriptions();
         RefreshControls();
     }
 
@@ -477,7 +494,7 @@ internal sealed partial class MainWindow : Form
 
         var nameToSave = GetProfileName(shareLink, name, null, out _);
         var added = new SavedProfile(Guid.NewGuid(), nameToSave, shareLink);
-        CommitProfiles(new([.. savedProfiles.Profiles, added], added.Id));
+        CommitProfiles(savedProfiles with { Profiles = [.. savedProfiles.Profiles, added], SelectedId = added.Id });
     }
 
     private string GetProfileName(string shareLink, string name, Guid? editedId, out Dictionary<string, object> parsed)
@@ -503,11 +520,19 @@ internal sealed partial class MainWindow : Form
             var link = newLink.Length == 0 ? current.Link : newLink;
             if (savedProfiles.Profiles.Any(profile => profile.Id != current.Id && profile.Link == link))
                 throw new FormatException(L.T("This link is already saved in another profile."));
-            var replacement = current with { Link = link, Name = GetProfileName(link, name, current.Id, out var parsed) };
-            if (replacement.LowLatency && newLink.Length > 0 && !LowLatency.Supports(parsed))
+            var replacement = current with
+            {
+                Link = link,
+                Name = GetProfileName(link, name, current.Id, out var parsed),
+                SubscriptionId = current.Link == link ? current.SubscriptionId : null
+            };
+            if (replacement.LowLatency && newLink.Length > 0 && !XrayBridge.SupportsAcceleration(parsed))
                 replacement = replacement with { LowLatency = false };
-            CommitProfiles(new(savedProfiles.Profiles.Select(profile => profile.Id == current.Id ? replacement : profile).ToArray(),
-                current.Id));
+            CommitProfiles(savedProfiles with
+            {
+                Profiles = savedProfiles.Profiles.Select(profile => profile.Id == current.Id ? replacement : profile).ToArray(),
+                SelectedId = current.Id
+            });
         }, current);
         ShowSettingsDialog(dialog);
     }
@@ -520,7 +545,7 @@ internal sealed partial class MainWindow : Form
             return;
         var remaining = savedProfiles.Profiles.Where(profile => profile.Id != selected.Id).ToArray();
         var selectedId = remaining.Length == 0 ? (Guid?)null : remaining[Math.Min(profiles.SelectedIndex, remaining.Length - 1)].Id;
-        TryCommitProfiles(new(remaining, selectedId));
+        TryCommitProfiles(savedProfiles with { Profiles = remaining, SelectedId = selectedId });
     }
 
     private void ChooseApps()
@@ -903,15 +928,17 @@ internal sealed partial class MainWindow : Form
             var active = customConnectTunnel is not null
                 ? await customConnectTunnel(parsed, selected, choices, lowLatency.Checked, warpProfile, cancellation.Token)
                 : await Tunnel.ConnectAsync(parsed, selected, choices, lowLatency.Checked, cancellation.Token,
-                    engineLog, Profile.ExtractSpiderX(selectedProfile.Link), warpProfile);
+                    engineLog, Profile.ExtractSpiderX(selectedProfile.Link), warpProfile, selectedProfile.GeminiIpv6Only);
             if (cancellation.IsCancellationRequested)
             {
                 await active.DisposeAsync();
                 cancellation.Token.ThrowIfCancellationRequested();
             }
             tunnel = active;
+            ClearRouteComparison();
             connectedAt = Stopwatch.GetTimestamp();
             currentStatusText = warpProfile is not null ? L.T("WARP + tunnel active")
+                : Profile.RequiresXray(parsed) ? L.T("Xray tunnel active")
                 : lowLatency.Checked ? L.T("Low latency active") : L.T("Tunnel active");
             pingValue.Text = "—";
             pingMedian.Text = L.T("Median: —");
@@ -1060,15 +1087,15 @@ internal sealed partial class MainWindow : Form
                 }
 
                 if (originalIp is not null && !IPAddress.Parse(originalIp).Equals(IPAddress.Parse(newIp)))
-                    report(L.F("WARP IP changed to {0}, but Gemini is still blocked.", L.Ltr(newIp)));
+                    report(L.F("WARP IP changed to {0}, but the Gemini check still failed.", L.Ltr(newIp)));
                 else
                     report(attempt < maxAttempts
-                        ? L.T("Google still blocked this WARP exit. Retrying…")
-                        : L.T("Google still blocked this WARP exit."));
+                        ? L.T("Gemini check still failed. Retrying…")
+                        : L.T("Gemini check still failed."));
                 if (attempt < maxAttempts)
                     await Task.Delay(750, token);
             }
-            throw new InvalidOperationException(L.T("Could not find a WARP exit that Gemini accepts after 5 tries."));
+            throw new InvalidOperationException(L.T("Could not verify a Gemini response through WARP after 5 tries."));
         }
         finally
         {
@@ -1097,6 +1124,7 @@ internal sealed partial class MainWindow : Form
         RefreshControls();
         var active = tunnel;
         tunnel = null;
+        ClearRouteComparison();
         trafficMonitor.Reset();
         traffic.Reset(connected: false);
         try
@@ -1210,6 +1238,8 @@ internal sealed partial class MainWindow : Form
                 var rate = trafficMonitor.Observe(sample);
                 if (sample is { } counters)
                     traffic.UpdateTraffic(counters, rate);
+                if (activeTab == 2)
+                    RefreshDiagnostics(!busy && !exitRequested && !dialogOpen && warpOperation is null, CurrentProfile is not null);
             }
         }
         finally { loadingTraffic = false; }
@@ -1286,6 +1316,7 @@ internal sealed partial class MainWindow : Form
         exitRequested = true;
         startup?.Cancel();
         warpOperation?.Cancel();
+        subscriptionRequest?.Cancel();
         RefreshControls();
         await Task.WhenAll(connectionOperation ?? Task.CompletedTask, warpTask ?? Task.CompletedTask);
         if (tunnel is not null)
@@ -1336,6 +1367,8 @@ internal sealed partial class MainWindow : Form
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             startup?.Cancel();
             warpOperation?.Cancel();
+            subscriptionRequest?.Cancel();
+            comparison?.Cancel();
             probe?.Cancel();
             logDialog?.Close();
             monitor.Dispose();

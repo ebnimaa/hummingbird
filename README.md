@@ -12,9 +12,17 @@ Closing the window sends Hummingbird to the tray. Right-click the tray icon and 
 
 Choose **فارسی** or **English** in the title area to switch the app language while disconnected. Hummingbird remembers your choice on this Windows account.
 
+Open **Subscriptions** to import a plain-text or Base64 feed of VLESS and VMess links. Choose a saved subscription and **Refresh** to update its profiles. Subscription URLs are stored with your encrypted profiles. Use HTTPS when your provider offers it.
+
 [GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ## Profiles and traffic
+
+Open **Diagnostics** and choose **Compare routes** to check Gemini through the base tunnel and the active WARP route. The checks are signed out and report HTTP results, redirects, and connection failures. The browser traffic section shows the last Gemini connection identified by the engine.
+
+On **Routing**, the **Gemini over WARP uses IPv6 only** option is saved per profile. Turn it off to allow both IPv4 and IPv6 through WARP. Changing it while connected with WARP enabled reconnects the tunnel.
+
+TCP REALITY links with VLESS ML-KEM/X25519 encryption or a REALITY ML-DSA-65 verifier automatically use the bundled Xray engine. App routing still runs through sing-box.
 
 Profiles and their settings are stored locally using Windows Data Protection under the current Windows account. Use **Edit** to rename a profile or replace its link while keeping its app selection and split mode. A replacement link that is incompatible with Low latency turns that feature off for the profile.
 

@@ -25,7 +25,7 @@ internal interface IWarpTunnelSession : ITunnelSession
     Task<bool> IsGeminiAccessibleAsync(CancellationToken token);
 }
 
-internal sealed class Tunnel : IWarpTunnelSession
+internal sealed class Tunnel : IWarpTunnelSession, IRouteDiagnostics
 {
     public const string Version = "1.13.14";
     public const string InterfaceName = "LinkTunnel";
@@ -35,6 +35,7 @@ internal sealed class Tunnel : IWarpTunnelSession
     private readonly string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private readonly EngineLog? log;
     private readonly HttpClient probeClient;
+    private readonly HttpClient geminiBaseClient;
     private readonly HttpClient? warpProbeClient;
     private long recentRealityError;
     private Process? process;
@@ -42,41 +43,31 @@ internal sealed class Tunnel : IWarpTunnelSession
     private SafeFileHandle? job;
     private CoreTrafficReader? trafficReader;
 
-    private Tunnel(int port, EngineLog? log, int? warpProbePort)
+    private Tunnel(int port, int baseProbePort, EngineLog? log, int? warpProbePort)
     {
         this.port = port;
         this.warpProbePort = warpProbePort;
         this.log = log;
-        var proxy = new WebProxy($"socks5://127.0.0.1:{port}")
+        probeClient = CreateProbeClient(port, 5);
+        geminiBaseClient = CreateProbeClient(baseProbePort, 8);
+        if (warpProbePort is { } probePort)
+            warpProbeClient = CreateProbeClient(probePort, 8);
+    }
+
+    private HttpClient CreateProbeClient(int localPort, int timeout) =>
+        new(new SocketsHttpHandler
         {
-            Credentials = new NetworkCredential("probe", password)
-        };
-        probeClient = new HttpClient(new SocketsHttpHandler
-        {
-            Proxy = proxy,
+            Proxy = new WebProxy($"socks5://127.0.0.1:{localPort}")
+            {
+                Credentials = new NetworkCredential("probe", password)
+            },
             AllowAutoRedirect = false,
+            UseCookies = false,
             PooledConnectionLifetime = TimeSpan.FromMinutes(2)
         })
         {
-            Timeout = TimeSpan.FromSeconds(5)
+            Timeout = TimeSpan.FromSeconds(timeout)
         };
-        if (warpProbePort is { } probePort)
-        {
-            var warpProxy = new WebProxy($"socks5://127.0.0.1:{probePort}")
-            {
-                Credentials = new NetworkCredential("probe", password)
-            };
-            warpProbeClient = new HttpClient(new SocketsHttpHandler
-            {
-                Proxy = warpProxy,
-                AllowAutoRedirect = false,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(2)
-            })
-            {
-                Timeout = TimeSpan.FromSeconds(7)
-            };
-        }
-    }
 
     private static int[] ReservePorts(int count)
     {
@@ -104,14 +95,17 @@ internal sealed class Tunnel : IWarpTunnelSession
 
     public static async Task<Tunnel> ConnectAsync(Dictionary<string, object> profile, SplitMode mode, AppTarget[] apps,
         bool useLowLatency, CancellationToken token = default, EngineLog? log = null, string? spiderX = null,
-        WarpProfile? warp = null)
+        WarpProfile? warp = null, bool geminiIpv6Only = true)
     {
         token.ThrowIfCancellationRequested();
         if (!File.Exists(EnginePath))
             throw new FileNotFoundException(L.F("Extract the entire Hummingbird ZIP, including the {0} engine folder.",
                 L.Ltr("sing-box " + Version)));
-        var ports = ReservePorts((useLowLatency ? 4 : 2) + (warp is null ? 0 : 1));
-        var tunnel = new Tunnel(ports[0], log, warp is null ? null : ports[^1]);
+        var requiresXray = Profile.RequiresXray(profile);
+        var useXray = requiresXray || useLowLatency;
+        var baseProbeIndex = useXray ? 4 : 2;
+        var ports = ReservePorts(baseProbeIndex + 1 + (warp is null ? 0 : 1));
+        var tunnel = new Tunnel(ports[0], ports[baseProbeIndex], log, warp is null ? null : ports[^1]);
         try
         {
             // Capture Windows' answer before the TUN takes over DNS. Keep the hostname
@@ -120,23 +114,23 @@ internal sealed class Tunnel : IWarpTunnelSession
             token.ThrowIfCancellationRequested();
             tunnel.job = ProcessJob.Create();
             var stats = new TrafficEndpoint(ports[1], Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
-            LowLatency? lowLatency = null;
-            if (useLowLatency)
+            XrayBridge? xray = null;
+            if (useXray)
             {
-                if (!LowLatency.Supports(profile))
+                if (!requiresXray && !XrayBridge.SupportsAcceleration(profile))
                     throw new InvalidOperationException(L.T("Low latency mode requires a VLESS TCP REALITY profile without a Vision flow."));
-                if (!File.Exists(LowLatency.EnginePath))
-                    throw new FileNotFoundException(L.T("Extract the entire ZIP to use the Xray engine for low latency mode."));
-                lowLatency = new LowLatency(ports[2], ports[3]);
-                tunnel.accelerator = MakeProcess(LowLatency.EnginePath, ["run", "-c", "stdin:"]);
-                await tunnel.StartAsync(tunnel.accelerator, lowLatency.MakeConfig(profile, tunnel.password, spiderX ?? "/"),
+                if (!File.Exists(XrayBridge.EnginePath))
+                    throw new FileNotFoundException(L.T("Extract the entire ZIP to use the bundled Xray engine."));
+                xray = new XrayBridge(ports[2], ports[3], FullTunnel: requiresXray);
+                tunnel.accelerator = MakeProcess(XrayBridge.EnginePath, ["run", "-c", "stdin:"]);
+                await tunnel.StartAsync(tunnel.accelerator, xray.MakeConfig(profile, tunnel.password, spiderX ?? "/"),
                     "Xray", " started", token);
             }
             var patterns = apps.Select(app => app.Pattern).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             async Task StartTunAsync(string interfaceName)
             {
                 var config = MakeConfig(profile, mode, patterns, tunnel.port, tunnel.password, addresses,
-                    lowLatency, stats, interfaceName, warp, tunnel.warpProbePort);
+                    xray, stats, interfaceName, warp, tunnel.warpProbePort, ports[baseProbeIndex], geminiIpv6Only);
                 tunnel.process = MakeProcess(EnginePath, ["run", "--disable-color", "-c", "stdin"]);
                 await tunnel.StartAsync(tunnel.process, config, "sing-box", "sing-box started", token);
             }
@@ -162,7 +156,7 @@ internal sealed class Tunnel : IWarpTunnelSession
                 }
             }
             token.ThrowIfCancellationRequested();
-            tunnel.trafficReader = new CoreTrafficReader(stats, subtractRelay: lowLatency is not null);
+            tunnel.trafficReader = new CoreTrafficReader(stats, subtractRelay: xray is not null);
             return tunnel;
         }
         catch
@@ -173,45 +167,61 @@ internal sealed class Tunnel : IWarpTunnelSession
     }
 
     internal static string MakeConfig(Dictionary<string, object> profile, SplitMode mode, string[] patterns,
-        int port, string password, IPAddress[]? serverAddresses = null, LowLatency? lowLatency = null,
+        int port, string password, IPAddress[]? serverAddresses = null, XrayBridge? xray = null,
         TrafficEndpoint? traffic = null, string interfaceName = InterfaceName, WarpProfile? warp = null,
-        int? warpProbePort = null)
+        int? warpProbePort = null, int? baseProbePort = null, bool geminiIpv6Only = true)
     {
+        var fullXray = xray is { FullTunnel: true };
+        if (Profile.RequiresXray(profile) != fullXray)
+            throw new InvalidOperationException(L.T("This profile requires the bundled Xray engine."));
+        var accelerated = xray is { FullTunnel: false };
         var rules = new List<object>
         {
-            new { inbound = "latency", action = "route", outbound = lowLatency is null ? "tunnel" : "accelerated" },
+            new { inbound = "latency", action = "route", outbound = accelerated ? "accelerated" : "tunnel" },
             new { inbound = "system", port = 53, action = "hijack-dns" },
             new { inbound = "system", ip_is_private = true, action = "route", outbound = "direct" },
             new { inbound = "system", network = "icmp", action = "reject" }
         };
-        if (warpProbePort is > 0)
+        if (baseProbePort is > 0)
+            rules.Add(new { inbound = "base-probe", action = "route", outbound = "tunnel" });
+        if (warp is not null && warpProbePort is > 0)
+        {
+            rules.Add(geminiIpv6Only
+                ? (object)new { inbound = "warp-probe", domain_suffix = WarpProfile.GeminiDomains,
+                    action = "resolve", server = "warp-remote", strategy = "ipv6_only" }
+                : new { inbound = "warp-probe", domain_suffix = WarpProfile.GeminiDomains, action = "resolve", server = "warp-remote" });
             rules.Add(new { inbound = "warp-probe", action = "route", outbound = "warp" });
+        }
         rules.Add(new { inbound = "system", process_name = new[] { "wgcf.exe" }, network = "tcp", action = "route",
-            outbound = lowLatency is null ? "tunnel" : "accelerated" });
+            outbound = accelerated ? "accelerated" : "tunnel" });
         var warpDomains = warp?.GetRoutedDomains();
         if (warp is not null && warpDomains is not null)
         {
             rules.Add(new { inbound = "system", process_name = WarpProfile.SpotifyProcesses, action = "route", outbound = "warp" });
             rules.Add(new { inbound = "system", action = "sniff" });
-            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 6, action = "route", outbound = "warp" });
-            rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 4, action = "reject" });
+            if (geminiIpv6Only)
+                rules.Add(new { inbound = "system", domain_suffix = WarpProfile.GeminiDomains, ip_version = 4, action = "reject" });
             rules.Add(new { inbound = "system", domain_suffix = warpDomains, action = "route", outbound = "warp" });
+        }
+        else
+        {
+            rules.Add(new { inbound = "system", port = 443, action = "sniff", sniffer = new[] { "tls", "quic" }, timeout = "100ms" });
         }
         if (mode != SplitMode.All && patterns.Length > 0)
         {
-            if (mode == SplitMode.Include && lowLatency is not null)
+            if (mode == SplitMode.Include && accelerated)
                 rules.Add(new { inbound = "system", process_path_regex = patterns, network = "tcp", action = "route",
                     outbound = "accelerated" });
             rules.Add(new { inbound = "system", process_path_regex = patterns, action = "route",
                 outbound = mode == SplitMode.Include ? "tunnel" : "direct" });
         }
-        var outbound = new Dictionary<string, object>(profile) { ["domain_resolver"] = "bootstrap" };
+        var serverResolver = "bootstrap";
         // Use the local/system resolver for bootstrap so server domain resolution still works
         // on networks where 1.1.1.1 is blocked or throttled.
         var dnsServers = new List<object> { new { type = "local", tag = "bootstrap" } };
         if (serverAddresses is { Length: > 0 })
         {
-            outbound["domain_resolver"] = "server-addresses";
+            serverResolver = "server-addresses";
             dnsServers.Add(new { type = "hosts", tag = "server-addresses",
                 predefined = new Dictionary<string, string[]> {
                     [(string)profile["server"]] = serverAddresses.Select(address => address.ToString()).ToArray()
@@ -227,7 +237,8 @@ internal sealed class Tunnel : IWarpTunnelSession
             dnsServers.Add(new { type = "https", tag = "warp-remote", server = "1.1.1.1", detour = "warp",
                 tls = new { enabled = true, server_name = "cloudflare-dns.com" } });
             dnsRules.Add(new { process_name = WarpProfile.SpotifyProcesses, action = "route", server = "warp-remote" });
-            dnsRules.Add(new { domain_suffix = WarpProfile.GeminiDomains, action = "route", server = "warp-remote", strategy = "ipv6_only" });
+            if (geminiIpv6Only)
+                dnsRules.Add(new { domain_suffix = WarpProfile.GeminiDomains, action = "route", server = "warp-remote", strategy = "ipv6_only" });
             dnsRules.Add(new { domain_suffix = warpDomains, action = "route", server = "warp-remote" });
         }
         var inbounds = new List<object>
@@ -238,23 +249,30 @@ internal sealed class Tunnel : IWarpTunnelSession
             new { type = "socks", tag = "latency", listen = "127.0.0.1", listen_port = port,
                 users = new[] { new { username = "probe", password } } }
         };
-        if (warpProbePort is > 0)
+        if (baseProbePort is > 0)
+            inbounds.Add(new { type = "socks", tag = "base-probe", listen = "127.0.0.1", listen_port = baseProbePort,
+                users = new[] { new { username = "probe", password } } });
+        if (warp is not null && warpProbePort is > 0)
         {
             inbounds.Add(new { type = "socks", tag = "warp-probe", listen = "127.0.0.1", listen_port = warpProbePort,
                 users = new[] { new { username = "probe", password } } });
         }
-        var outbounds = new List<object> { outbound, new { type = "direct", tag = "direct" } };
-        if (lowLatency is not null)
+        var outbounds = new List<object>();
+        if (!fullXray)
+            outbounds.Add(new Dictionary<string, object>(profile) { ["domain_resolver"] = serverResolver });
+        if (xray is not null)
+            outbounds.Add(new { type = "socks", tag = fullXray ? "tunnel" : "accelerated", server = "127.0.0.1",
+                server_port = xray.XrayPort, username = "mux", password });
+        outbounds.Add(new { type = "direct", tag = "direct" });
+        if (xray is not null)
         {
-            if (mode != SplitMode.Include)
+            if (accelerated && mode != SplitMode.Include)
                 rules.Add(new { inbound = "system", network = "tcp", action = "route", outbound = "accelerated" });
             rules.Add(new { inbound = "mux-egress", action = "route", outbound = "server-direct" });
-            inbounds.Add(new { type = "socks", tag = "mux-egress", listen = "127.0.0.1", listen_port = lowLatency.EgressPort,
+            inbounds.Add(new { type = "socks", tag = "mux-egress", listen = "127.0.0.1", listen_port = xray.EgressPort,
                 users = new[] { new { username = "egress", password } } });
             // A dedicated direct outbound is bound to the real interface by sing-box.
-            outbounds.Add(new { type = "direct", tag = "server-direct", domain_resolver = outbound["domain_resolver"] });
-            outbounds.Add(new { type = "socks", tag = "accelerated", server = "127.0.0.1", server_port = lowLatency.XrayPort,
-                username = "mux", password });
+            outbounds.Add(new { type = "direct", tag = "server-direct", domain_resolver = serverResolver });
         }
         var endpoints = new List<object>();
         if (warp is not null)
@@ -457,23 +475,19 @@ internal sealed class Tunnel : IWarpTunnelSession
     {
         if (warpProbeClient is null)
             throw new InvalidOperationException(L.T("WARP is not active."));
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://gemini.google.com/");
-        request.Headers.UserAgent.ParseAdd("Mozilla/5.0");
-        using var response = await warpProbeClient.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            token);
-        if ((int)response.StatusCode is >= 300 and < 400)
-        {
-            var location = response.Headers.Location;
-            if (location is null)
-                return false;
-            var uri = location.IsAbsoluteUri ? location : new Uri(request.RequestUri!, location);
-            return !uri.Host.Equals("www.google.com", StringComparison.OrdinalIgnoreCase)
-                || !uri.AbsolutePath.StartsWith("/sorry/", StringComparison.OrdinalIgnoreCase);
-        }
-        return response.IsSuccessStatusCode;
+        return (await GeminiDiagnostics.ProbeAsync(warpProbeClient, token)).Outcome
+            is GeminiOutcome.Response or GeminiOutcome.SignIn;
     }
+
+    public async Task<RouteComparison> CompareGeminiRoutesAsync(CancellationToken token)
+    {
+        var directThroughProxy = GeminiDiagnostics.ProbeAsync(geminiBaseClient, token);
+        var viaWarp = GeminiDiagnostics.ProbeAsync(warpProbeClient, token);
+        await Task.WhenAll(directThroughProxy, viaWarp).ConfigureAwait(false);
+        return new(await directThroughProxy, await viaWarp);
+    }
+
+    public GeminiConnection? ObservedGeminiConnection => trafficReader?.ObservedGeminiConnection;
 
     public Task<TrafficCounters?> ReadTrafficAsync() => trafficReader?.ReadAsync() ?? Task.FromResult<TrafficCounters?>(null);
 
@@ -509,6 +523,7 @@ internal sealed class Tunnel : IWarpTunnelSession
     {
         trafficReader?.Dispose();
         probeClient.Dispose();
+        geminiBaseClient.Dispose();
         warpProbeClient?.Dispose();
         var child = process;
         process = null;

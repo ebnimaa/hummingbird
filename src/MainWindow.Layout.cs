@@ -4,442 +4,380 @@ internal sealed partial class MainWindow
 {
     private void BuildLayout()
     {
-        var body = new TableLayoutPanel
+        var shell = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
-            Padding = new Padding(22, 14, 22, 18), BackColor = DashboardTheme.Background
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty,
+            BackColor = DashboardTheme.Background
         };
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        shell.ColumnStyles.Add(new(SizeType.Absolute, 180));
+        shell.ColumnStyles.Add(new(SizeType.Percent, 100));
+        shell.RowStyles.Add(new(SizeType.Percent, 100));
+        shell.Controls.Add(BuildRail(), 0, 0);
 
-        body.Controls.Add(BuildHeader(), 0, 0);
-
-        var contentHost = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = DashboardTheme.Background,
-            Margin = new Padding(0, 12, 0, 0)
-        };
-        BuildOverviewPage();
-        BuildRoutingPage();
-        contentHost.Controls.Add(routingPage);
-        contentHost.Controls.Add(overviewPage);
-        body.Controls.Add(contentHost, 0, 1);
-
-        Controls.Add(body);
+        var pages = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new(25, 16, 25, 22) };
+        overviewPage.Controls.Add(BuildOverviewPage());
+        routingPage.Controls.Add(BuildRoutingPage());
+        diagnosticsPage.Controls.Add(BuildDiagnosticsPage());
+        subscriptionsPage.Controls.Add(BuildSubscriptionsPage());
+        pages.Controls.AddRange([overviewPage, routingPage, diagnosticsPage, subscriptionsPage]);
+        shell.Controls.Add(pages, 1, 0);
+        Controls.Add(shell);
     }
 
-    private Control BuildHeader()
+    private Control BuildRail()
     {
-        var header = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, AutoSize = true,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var rail = Stack(8);
+        rail.Padding = new(13, 20, 13, 17);
+        rail.BackColor = DashboardTheme.Rail;
+        rail.RowStyles[6] = new(SizeType.Percent, 100);
 
-        var brand = new FlowLayoutPanel
-        {
-            AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        var markImage = windowIcon.ToBitmap();
+        var image = windowIcon.ToBitmap();
         var mark = new PictureBox
         {
-            Image = markImage, Size = new Size(32, 32),
-            SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 2, 10, 0)
+            Image = image, Size = new(33, 33), SizeMode = PictureBoxSizeMode.Zoom,
+            Anchor = AnchorStyles.Left, Margin = new(3, 0, 0, 8)
         };
-        mark.Disposed += (_, _) => markImage.Dispose();
-        var title = DashboardTheme.Label(L.T(DashboardTheme.AppName), 15.5f, strong: true);
-        title.Margin = new Padding(0, 3, 10, 0);
-        statusPill.Margin = new Padding(4, 4, 0, 0);
-        brand.Controls.AddRange([mark, title, statusPill]);
+        mark.Disposed += (_, _) => image.Dispose();
+        rail.Controls.Add(mark, 0, 0);
+        var name = DashboardTheme.Label(L.T(DashboardTheme.AppName), 13, strong: true);
+        name.Margin = new(3, 0, 0, 22);
+        rail.Controls.Add(name, 0, 1);
 
-        var navPill = new FlowLayoutPanel
+        var navigation = new[] { overviewTabButton, routingTabButton, diagnosticsTabButton, subscriptionsTabButton };
+        for (var index = 0; index < navigation.Length; index++)
         {
-            AutoSize = true, WrapContents = false, Anchor = AnchorStyles.None,
-            BackColor = DashboardTheme.Input, Padding = new Padding(4, 3, 4, 3), Margin = new Padding(12, 0, 12, 0)
-        };
-        navPill.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using var shape = DashboardTheme.Rounded(new RectangleF(.5f, .5f, navPill.Width - 1.5f, navPill.Height - 1.5f), 10);
-            using var pen = new Pen(DashboardTheme.Border);
-            e.Graphics.DrawPath(pen, shape);
-        };
-        DashboardTheme.StyleTabButton(overviewTabButton, () => activeTab == 0);
-        DashboardTheme.StyleTabButton(routingTabButton, () => activeTab == 1);
-        navPill.Controls.AddRange([overviewTabButton, routingTabButton]);
+            var tab = index;
+            var button = navigation[index];
+            if (index == 0)
+                button.Text = L.T("Connection");
+            DashboardTheme.StyleTabButton(button, () => activeTab == tab);
+            rail.Controls.Add(button, 0, index + 2);
+        }
 
-        var right = new FlowLayoutPanel
-        {
-            AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        DashboardTheme.StyleButton(menuButton);
-        menuButton.MinimumSize = new Size(38, 34);
-        menuButton.Padding = new Padding(8, 0, 8, 0);
-        menuButton.Margin = new Padding(0);
-        right.Controls.Add(menuButton);
-
-        header.Controls.Add(brand, 0, 0);
-        header.Controls.Add(navPill, 1, 0);
-        header.Controls.Add(right, 2, 0);
-        return header;
+        DashboardTheme.StyleButton(menuButton, subtle: true);
+        menuButton.Dock = DockStyle.Fill;
+        menuButton.Margin = Padding.Empty;
+        rail.Controls.Add(menuButton, 0, 7);
+        return rail;
     }
 
-    private void BuildOverviewPage()
+    private Control BuildOverviewPage()
     {
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 348));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var page = Stack(3);
+        page.RowStyles[1] = new(SizeType.Absolute, 193);
+        page.RowStyles[2] = new(SizeType.Percent, 100);
+        page.Controls.Add(PageHeader("Connection", statusPill), 0, 0);
+        page.Controls.Add(BuildSession(), 0, 1);
 
-        var left = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0, 0, 14, 0)
-        };
-        left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        left.Controls.Add(BuildConnectionCard(), 0, 0);
-        left.Controls.Add(BuildQuickControlsCard(), 0, 1);
-
-        var right = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        traffic.Margin = new Padding(0, 0, 0, 14);
-        right.Controls.Add(traffic, 0, 0);
-        right.Controls.Add(BuildLatencyCard(), 0, 1);
-
-        grid.Controls.Add(left, 0, 0);
-        grid.Controls.Add(right, 1, 0);
-        overviewPage.Controls.Add(grid);
+        var metrics = Columns(69, 31);
+        traffic.Margin = new(0, 0, 12, 0);
+        metrics.Controls.Add(traffic, 0, 0);
+        metrics.Controls.Add(BuildLatencyPanel(), 1, 0);
+        page.Controls.Add(metrics, 0, 2);
+        return page;
     }
 
-    private Control BuildConnectionCard()
+    private Control BuildSession()
     {
-        var card = new DashboardCard(1, 3) { Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0, 0, 0, 14) };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var surface = new DashboardCard(2, 1) { Margin = new(0, 0, 0, 14), Padding = new(17, 13, 17, 13) };
+        surface.ColumnStyles.Add(new(SizeType.Percent, 54));
+        surface.ColumnStyles.Add(new(SizeType.Percent, 46));
+        surface.RowStyles.Add(new(SizeType.Percent, 100));
 
-        var header = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 0, 0, 6)
-        };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.Controls.Add(DashboardTheme.Label(L.T("Profile"), 11, strong: true), 0, 0);
-
-        var profileActions = new FlowLayoutPanel
-        {
-            AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0)
-        };
-        DashboardTheme.StyleButton(addProfile, subtle: true);
-        addProfile.MinimumSize = new Size(32, 28);
-        addProfile.Padding = new Padding(6, 0, 6, 0);
-        addProfile.Margin = new Padding(0, 0, 4, 0);
-        DashboardTheme.StyleButton(profileMenuButton, subtle: true);
-        profileMenuButton.MinimumSize = new Size(32, 28);
-        profileMenuButton.Padding = new Padding(6, 0, 6, 0);
-        profileMenuButton.Margin = new Padding(0);
-        profileActions.Controls.AddRange([addProfile, profileMenuButton]);
-        header.Controls.Add(profileActions, 1, 0);
+        var identity = Stack(4);
+        identity.Margin = new(0, 0, 15, 0);
+        identity.BackColor = DashboardTheme.Surface;
+        identity.RowStyles[0] = new(SizeType.Absolute, 32);
+        identity.RowStyles[1] = new(SizeType.Absolute, 40);
+        identity.RowStyles[2] = new(SizeType.Absolute, 44);
+        identity.RowStyles[3] = new(SizeType.Percent, 100);
+        var profileHeader = Pair();
+        profileHeader.Controls.Add(DashboardTheme.Label(L.T("Profile"), 11, strong: true), 0, 0);
+        addProfile.AccessibleName = L.T("Add profile");
+        profileMenuButton.AccessibleName = L.T("Edit profile");
+        var profileActions = ActionRow(addProfile, profileMenuButton);
+        profileActions.WrapContents = false;
+        profileHeader.Controls.Add(profileActions, 1, 0);
+        identity.Controls.Add(profileHeader, 0, 0);
 
         DashboardTheme.StyleDropdown(profiles);
-        profiles.Margin = new Padding(0, 2, 0, 12);
-
+        profiles.Margin = new(0, 3, 0, 8);
+        identity.Controls.Add(profiles, 0, 1);
         DashboardTheme.StyleButton(connect, primary: true);
-        connect.MinimumSize = new Size(0, 46);
-        connect.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-        connect.Margin = new Padding(0, 2, 0, 2);
+        connect.MinimumSize = new(0, 42);
+        connect.Margin = new(0, 0, 0, 1);
+        connect.Font = new("Segoe UI", 10.5f, FontStyle.Bold);
+        identity.Controls.Add(connect, 0, 2);
+        surface.Controls.Add(identity, 0, 0);
 
-        card.Controls.Add(header, 0, 0);
-        card.Controls.Add(profiles, 0, 1);
-        card.Controls.Add(connect, 0, 2);
-        return card;
+        var settings = Stack(3);
+        settings.BackColor = DashboardTheme.Inset;
+        settings.Padding = new(13, 6, 13, 5);
+        for (var i = 0; i < 3; i++)
+            settings.RowStyles[i] = new(SizeType.Percent, 100f / 3);
+        settings.Controls.Add(SettingRow("WARP (AI & Spotify)", warpToggle, warpSubtext, warpQuickAction), 0, 0);
+        settings.Controls.Add(SettingRow("Low latency", lowLatency, lowLatencySubtext), 0, 1);
+        var routing = SettingRow("Split tunneling", splitQuickLink, splitSummary);
+        settings.Controls.Add(routing, 0, 2);
+        surface.Controls.Add(settings, 1, 0);
+        return surface;
     }
 
-    private Control BuildQuickControlsCard()
+    private static Control SettingRow(string caption, Control action, Label detail, Button? extra = null)
     {
-        var card = new DashboardCard(1, 6) { Margin = new Padding(0) };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var heading = DashboardTheme.Label(L.T("Quick controls"), 11, strong: true);
-        heading.Margin = new Padding(0, 0, 0, 10);
-        card.Controls.Add(heading, 0, 0);
-
-        // WARP row
-        var warpRow = new TableLayoutPanel
+        var row = Pair(2);
+        row.Margin = new(0, 2, 0, 2);
+        if (action is Button button)
         {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0)
-        };
-        warpRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        warpRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        warpRow.Controls.Add(DashboardTheme.Label(L.T("WARP (AI & Spotify)"), 10, strong: true), 0, 0);
-        warpToggle.Anchor = AnchorStyles.Right;
-        warpToggle.Margin = new Padding(8, 2, 0, 0);
-        warpRow.Controls.Add(warpToggle, 1, 0);
-
-        warpSubtext.MaximumSize = new Size(210, 0);
-        warpSubtext.Margin = new Padding(0, 2, 6, 0);
-        warpRow.Controls.Add(warpSubtext, 0, 1);
-        DashboardTheme.StyleButton(warpQuickAction, subtle: true);
-        warpQuickAction.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        warpQuickAction.MinimumSize = new Size(0, 26);
-        warpQuickAction.Padding = new Padding(8, 0, 8, 0);
-        warpQuickAction.Margin = new Padding(0, 2, 0, 0);
-        warpQuickAction.Anchor = AnchorStyles.Right;
-        warpRow.Controls.Add(warpQuickAction, 1, 1);
-        card.Controls.Add(warpRow, 0, 1);
-
-        card.Controls.Add(DashboardTheme.DividerLine(), 0, 2);
-
-        // Low latency row
-        var muxRow = new TableLayoutPanel
+            DashboardTheme.StyleButton(button, subtle: true);
+            button.MinimumSize = new(0, 25);
+        }
+        action.AccessibleName = L.T(caption);
+        if (action is Button)
+            action.AccessibleName += " · " + action.Text;
+        action.Anchor = AnchorStyles.Right;
+        action.Margin = Padding.Empty;
+        row.Controls.Add(DashboardTheme.Label(L.T(caption), 9, strong: true), 0, 0);
+        row.Controls.Add(action, 1, 0);
+        detail.AutoSize = false;
+        detail.AutoEllipsis = true;
+        detail.Height = 17;
+        detail.Dock = DockStyle.Fill;
+        detail.Margin = new(0, 0, 3, 0);
+        if (extra is null)
+            row.SetColumnSpan(detail, 2);
+        else
         {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0)
-        };
-        muxRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        muxRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        muxRow.Controls.Add(DashboardTheme.Label(L.T("Low latency"), 10, strong: true), 0, 0);
-        lowLatency.Anchor = AnchorStyles.Right;
-        lowLatency.Margin = new Padding(8, 2, 0, 0);
-        muxRow.Controls.Add(lowLatency, 1, 0);
-        lowLatencySubtext.Margin = new Padding(0, 2, 0, 0);
-        muxRow.Controls.Add(lowLatencySubtext, 0, 1);
-        muxRow.SetColumnSpan(lowLatencySubtext, 2);
-        card.Controls.Add(muxRow, 0, 3);
-
-        card.Controls.Add(DashboardTheme.DividerLine(), 0, 4);
-
-        // Split tunnel summary row
-        var splitRow = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0)
-        };
-        splitRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        splitRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        splitRow.Controls.Add(DashboardTheme.Label(L.T("Split tunneling"), 10, strong: true), 0, 0);
-        DashboardTheme.StyleButton(splitQuickLink, subtle: true);
-        splitQuickLink.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        splitQuickLink.MinimumSize = new Size(0, 26);
-        splitQuickLink.Padding = new Padding(8, 0, 8, 0);
-        splitQuickLink.Margin = new Padding(0);
-        splitQuickLink.Anchor = AnchorStyles.Right;
-        splitRow.Controls.Add(splitQuickLink, 1, 0);
-        splitSummary.Margin = new Padding(0, 2, 0, 0);
-        splitRow.Controls.Add(splitSummary, 0, 1);
-        splitRow.SetColumnSpan(splitSummary, 2);
-        card.Controls.Add(splitRow, 0, 5);
-
-        return card;
+            DashboardTheme.StyleButton(extra, subtle: true);
+            extra.MinimumSize = new(0, 23);
+            extra.Margin = Padding.Empty;
+            row.Controls.Add(extra, 1, 1);
+        }
+        row.Controls.Add(detail, 0, 1);
+        return row;
     }
 
-    private Control BuildLatencyCard()
+    private Control BuildLatencyPanel()
     {
-        var card = new DashboardCard(3, 1) { Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0) };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var left = new TableLayoutPanel
-        {
-            AutoSize = true, ColumnCount = 1, RowCount = 2,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 0, 18, 0)
-        };
-        left.Controls.Add(DashboardTheme.Label(L.T("Latency"), 9.5f, strong: true, DashboardTheme.Muted), 0, 0);
-        pingValue.Margin = new Padding(0);
-        left.Controls.Add(pingValue, 0, 1);
-
-        var center = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Anchor = AnchorStyles.Left, Margin = new Padding(0)
-        };
-        pingMedian.Margin = new Padding(0, 6, 0, 2);
-        pingStatus.Margin = new Padding(0, 0, 0, 2);
-        center.Controls.Add(pingMedian, 0, 0);
-        center.Controls.Add(pingStatus, 0, 1);
-
+        var panel = new DashboardCard(1, 5) { Margin = Padding.Empty, Padding = new(13, 17, 13, 13) };
+        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < 5; i++)
+            panel.RowStyles.Add(new(i == 3 ? SizeType.Percent : SizeType.AutoSize, i == 3 ? 100 : 0));
+        panel.Controls.Add(DashboardTheme.Label(L.T("Latency"), 10, true), 0, 0);
+        pingValue.Font = new("Consolas", 24, FontStyle.Bold);
+        panel.Controls.Add(pingValue, 0, 1);
+        panel.Controls.Add(pingMedian, 0, 2);
+        pingStatus.MaximumSize = new(205, 0);
+        pingStatus.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        panel.Controls.Add(pingStatus, 0, 3);
         DashboardTheme.StyleButton(test);
-        test.Anchor = AnchorStyles.Right;
-        test.Margin = new Padding(12, 0, 0, 0);
-
-        card.Controls.Add(left, 0, 0);
-        card.Controls.Add(center, 1, 0);
-        card.Controls.Add(test, 2, 0);
-        return card;
+        test.Dock = DockStyle.Fill;
+        test.Margin = Padding.Empty;
+        panel.Controls.Add(test, 0, 4);
+        return panel;
     }
 
-    private void BuildRoutingPage()
+    private Control BuildRoutingPage()
     {
-        var grid = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
-            BackColor = DashboardTheme.Background, Margin = new Padding(0)
-        };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var page = Stack(2);
+        page.RowStyles[1] = new(SizeType.Percent, 100);
+        page.Controls.Add(PageHeader("Routing"), 0, 0);
+        var regions = Columns(47, 53);
+        var split = new DashboardCard(1, 5) { Margin = new(0, 0, 12, 0) };
+        split.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < 5; i++)
+            split.RowStyles.Add(new(i == 3 ? SizeType.Percent : SizeType.AutoSize, i == 3 ? 100 : 0));
 
-        grid.Controls.Add(BuildSplitRoutingCard(), 0, 0);
-        grid.Controls.Add(BuildWarpRoutingCard(), 1, 0);
-        routingPage.Controls.Add(grid);
-    }
-
-    private Control BuildSplitRoutingCard()
-    {
-        var card = new DashboardCard(1, 5) { Margin = new Padding(0, 0, 7, 0) };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var header = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 0, 0, 8)
-        };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.Controls.Add(DashboardTheme.Label(L.T("Split tunneling"), 12, strong: true), 0, 0);
-        DashboardTheme.StyleButton(apps);
-        apps.Margin = new Padding(0);
-        header.Controls.Add(apps, 1, 0);
-
-        mode.Items.AddRange([
-            L.T("Tunnel all apps"),
-            L.T("Only tunnel selected apps"),
-            L.T("Bypass selected apps")
-        ]);
+        var heading = Pair();
+        heading.Controls.Add(DashboardTheme.Label(L.T("Split tunneling"), 12, true), 0, 0);
+        heading.Controls.Add(ActionRow(apps), 1, 0);
+        split.Controls.Add(heading, 0, 0);
+        mode.Items.AddRange([L.T("Tunnel all apps"), L.T("Only tunnel selected apps"), L.T("Bypass selected apps")]);
         mode.SelectedIndex = 0;
         DashboardTheme.StyleDropdown(mode);
-        mode.Margin = new Padding(0, 0, 0, 8);
-
-        appCount.Margin = new Padding(0, 0, 0, 6);
-
+        mode.Margin = new(0, 7, 0, 8);
+        split.Controls.Add(mode, 0, 1);
+        split.Controls.Add(appCount, 0, 2);
         DashboardTheme.StyleInput(appList);
-        appList.Margin = new Padding(0, 0, 0, 8);
-
-        var note = DashboardTheme.Label(
-            L.T("Choose which Windows apps use the VPN tunnel or bypass it directly."),
-            8.5f, color: DashboardTheme.Muted);
-        note.MaximumSize = new Size(440, 0);
-
-        card.Controls.Add(header, 0, 0);
-        card.Controls.Add(mode, 0, 1);
-        card.Controls.Add(appCount, 0, 2);
-        card.Controls.Add(appList, 0, 3);
-        card.Controls.Add(note, 0, 4);
-        return card;
+        appList.Margin = new(0, 3, 0, 7);
+        split.Controls.Add(appList, 0, 3);
+        var note = DashboardTheme.Label(L.T("Choose which Windows apps use the VPN tunnel or bypass it directly."),
+            9, color: DashboardTheme.Muted);
+        note.MaximumSize = new(310, 0);
+        split.Controls.Add(note, 0, 4);
+        regions.Controls.Add(split, 0, 0);
+        regions.Controls.Add(BuildWarpRoutingPanel(), 1, 0);
+        page.Controls.Add(regions, 0, 1);
+        return page;
     }
 
-    private Control BuildWarpRoutingCard()
+    private Control BuildWarpRoutingPanel()
     {
-        var card = new DashboardCard(1, 6) { Margin = new Padding(7, 0, 0, 0) };
-        card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        card.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-        var header = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 0, 0, 8)
-        };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.Controls.Add(DashboardTheme.Label(L.T("WARP layer"), 12, strong: true), 0, 0);
+        var panel = new DashboardCard(1, 8) { Margin = Padding.Empty };
+        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < 8; i++)
+            panel.RowStyles.Add(new(i == 6 ? SizeType.Percent : SizeType.AutoSize, i == 6 ? 100 : 0));
+        var heading = Pair();
+        heading.Controls.Add(DashboardTheme.Label(L.T("Cloudflare WARP"), 12, true), 0, 0);
+        warpRoutingToggle.AccessibleName = L.T("Cloudflare WARP");
         warpRoutingToggle.Anchor = AnchorStyles.Right;
-        warpRoutingToggle.Margin = new Padding(8, 2, 0, 0);
-        header.Controls.Add(warpRoutingToggle, 1, 0);
+        heading.Controls.Add(warpRoutingToggle, 1, 0);
+        panel.Controls.Add(heading, 0, 0);
+        warpPill.Margin = new(0, 7, 0, 3);
+        panel.Controls.Add(warpPill, 0, 1);
+        warpDetail.MaximumSize = new(340, 0);
+        panel.Controls.Add(warpDetail, 0, 2);
+        panel.Controls.Add(ActionRow(warpFindIp, warpRegisterButton, warpConfigButton), 0, 3);
 
-        var statusBox = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, AutoSize = true,
-            BackColor = DashboardTheme.Input, Padding = new Padding(12, 10, 12, 10), Margin = new Padding(0, 0, 0, 10)
-        };
-        statusBox.Paint += (_, e) =>
-        {
-            using var pen = new Pen(DashboardTheme.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, statusBox.Width - 1, statusBox.Height - 1);
-        };
-        warpPill.Margin = new Padding(0, 0, 0, 6);
-        warpDetail.MaximumSize = new Size(340, 0);
-        warpDetail.Margin = new Padding(0);
-        statusBox.Controls.Add(warpPill, 0, 0);
-        statusBox.Controls.Add(warpDetail, 0, 1);
+        DashboardTheme.StyleCheckBox(geminiIpv6Only);
+        geminiIpv6Only.Margin = new(0, 7, 0, 5);
+        panel.Controls.Add(geminiIpv6Only, 0, 4);
 
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 0, 0, 10)
-        };
-        DashboardTheme.StyleButton(warpFindIp, primary: true);
-        DashboardTheme.StyleButton(warpRegisterButton);
-        DashboardTheme.StyleButton(warpConfigButton);
-        actions.Controls.AddRange([warpFindIp, warpRegisterButton, warpConfigButton]);
-
-        var domainsHeader = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true,
-            BackColor = DashboardTheme.Surface, Margin = new Padding(0, 4, 0, 4)
-        };
-        domainsHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        domainsHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        domainsHeader.Controls.Add(DashboardTheme.Label(L.T("Extra WARP domains"), 10, strong: true), 0, 0);
-        DashboardTheme.StyleButton(saveWarpDomains, subtle: true);
-        saveWarpDomains.MinimumSize = new Size(0, 28);
-        saveWarpDomains.Margin = new Padding(0);
-        domainsHeader.Controls.Add(saveWarpDomains, 1, 0);
-
+        var domainsHeader = Pair();
+        domainsHeader.Controls.Add(DashboardTheme.Label(L.T("Extra WARP domains"), 9, true), 0, 0);
+        domainsHeader.Controls.Add(ActionRow(saveWarpDomains), 1, 0);
+        panel.Controls.Add(domainsHeader, 0, 5);
         DashboardTheme.StyleInput(warpDomains);
-        warpDomains.Font = new Font("Consolas", 9.5f);
-        warpDomains.Margin = new Padding(0, 2, 0, 6);
+        warpDomains.Font = new("Consolas", 9.5f);
+        warpDomains.Margin = new(0, 2, 0, 4);
+        panel.Controls.Add(warpDomains, 0, 6);
+        warpDomainsHint.Text = L.T("One domain per line, or separate domains with commas.");
+        warpDomainsHint.MaximumSize = new(310, 0);
+        panel.Controls.Add(warpDomainsHint, 0, 7);
+        return panel;
+    }
 
-        warpDomainsHint.Text = L.T("AI services (Gemini, ChatGPT, Claude, etc.) and Spotify are routed automatically. Add extra domains separated by commas or new lines.");
-        warpDomainsHint.MaximumSize = new Size(440, 0);
+    private Control BuildDiagnosticsPage()
+    {
+        var page = Stack(4);
+        page.RowStyles[2] = new(SizeType.Absolute, 184);
+        page.RowStyles[3] = new(SizeType.Percent, 100);
+        page.Controls.Add(PageHeader("Diagnostics"), 0, 0);
 
-        card.Controls.Add(header, 0, 0);
-        card.Controls.Add(statusBox, 0, 1);
-        card.Controls.Add(actions, 0, 2);
-        card.Controls.Add(domainsHeader, 0, 3);
-        card.Controls.Add(warpDomains, 0, 4);
-        card.Controls.Add(warpDomainsHint, 0, 5);
-        return card;
+        var toolbar = Pair(2);
+        toolbar.Margin = new(0, 0, 0, 12);
+        toolbar.Controls.Add(DashboardTheme.Label(L.T("Gemini route comparison"), 13, true), 0, 0);
+        routeStatus.MaximumSize = new(340, 0);
+        toolbar.Controls.Add(routeStatus, 0, 1);
+        DashboardTheme.StyleButton(compareRoutes, primary: true);
+        compareRoutes.Margin = Padding.Empty;
+        compareRoutes.Anchor = AnchorStyles.Right;
+        toolbar.Controls.Add(compareRoutes, 1, 0);
+        toolbar.SetRowSpan(compareRoutes, 2);
+        page.Controls.Add(toolbar, 0, 1);
+
+        var cards = Columns(50, 50);
+        var left = BuildResultPanel("Base tunnel", "VLESS or VMess", baseResult, baseDetail);
+        left.Margin = new(0, 0, 12, 0);
+        cards.Controls.Add(left, 0, 0);
+        cards.Controls.Add(BuildResultPanel("Cloudflare WARP", "Base tunnel → WARP", warpResult, warpResultDetail), 1, 0);
+        page.Controls.Add(cards, 0, 2);
+
+        var evidence = new DashboardCard(1, 5) { Margin = new(0, 12, 0, 0), Padding = new(14, 11, 14, 11) };
+        evidence.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < 4; i++)
+            evidence.RowStyles.Add(new(SizeType.AutoSize));
+        evidence.RowStyles.Add(new(SizeType.Percent, 100));
+        evidence.Controls.Add(DashboardTheme.Label(L.T("Browser traffic"), 10, true), 0, 0);
+        browserResult.MaximumSize = new(555, 0);
+        evidence.Controls.Add(browserResult, 0, 1);
+        var explanation = DashboardTheme.Label(L.T("Open Gemini in your browser to see the last route the engine observed."),
+            9, color: DashboardTheme.Muted);
+        explanation.MaximumSize = new(555, 0);
+        evidence.Controls.Add(explanation, 0, 2);
+        var limit = DashboardTheme.Label(L.T("These checks are signed out. A response alone cannot confirm account access."),
+            9, color: DashboardTheme.Muted);
+        limit.MaximumSize = new(555, 0);
+        evidence.Controls.Add(limit, 0, 3);
+        page.Controls.Add(evidence, 0, 3);
+        return page;
+    }
+
+    private static DashboardCard BuildResultPanel(string name, string route, Label result, Label detail)
+    {
+        var panel = new DashboardCard(1, 4) { Margin = Padding.Empty };
+        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < 3; i++)
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+        panel.RowStyles.Add(new(SizeType.Percent, 100));
+        panel.Controls.Add(DashboardTheme.Label(L.T(name), 12, true), 0, 0);
+        panel.Controls.Add(DashboardTheme.Label(L.T(route), 9, color: DashboardTheme.Muted), 0, 1);
+        result.Font = new("Consolas", 23, FontStyle.Bold);
+        result.Margin = new(0, 11, 0, 1);
+        panel.Controls.Add(result, 0, 2);
+        detail.MaximumSize = new(290, 0);
+        detail.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        panel.Controls.Add(detail, 0, 3);
+        return panel;
+    }
+
+    private static TableLayoutPanel PageHeader(string name, Control? accessory = null)
+    {
+        var heading = Pair();
+        heading.Margin = new(0, 0, 0, 14);
+        var label = DashboardTheme.Label(L.T(name), 25, true);
+        label.Margin = Padding.Empty;
+        heading.Controls.Add(label, 0, 0);
+        if (accessory is not null)
+        {
+            accessory.Anchor = AnchorStyles.Right;
+            accessory.Margin = Padding.Empty;
+            heading.Controls.Add(accessory, 1, 0);
+        }
+        return heading;
+    }
+
+    private static TableLayoutPanel Stack(int rows)
+    {
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = rows, Margin = Padding.Empty,
+            BackColor = Color.Transparent
+        };
+        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (var i = 0; i < rows; i++)
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+        return panel;
+    }
+
+    private static TableLayoutPanel Pair(int rows = 1)
+    {
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = rows, AutoSize = true, Margin = Padding.Empty,
+            BackColor = Color.Transparent
+        };
+        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
+        panel.ColumnStyles.Add(new(SizeType.AutoSize));
+        for (var i = 0; i < rows; i++)
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+        return panel;
+    }
+
+    private static TableLayoutPanel Columns(float first, float second)
+    {
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        panel.ColumnStyles.Add(new(SizeType.Percent, first));
+        panel.ColumnStyles.Add(new(SizeType.Percent, second));
+        panel.RowStyles.Add(new(SizeType.Percent, 100));
+        return panel;
+    }
+
+    private static FlowLayoutPanel ActionRow(params Button[] actions)
+    {
+        var row = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = Padding.Empty,
+            BackColor = Color.Transparent
+        };
+        foreach (var action in actions)
+        {
+            DashboardTheme.StyleButton(action, subtle: true);
+            action.Margin = new(0, 2, 5, 2);
+            action.Padding = new(6, 1, 6, 1);
+            row.Controls.Add(action);
+        }
+        return row;
     }
 
     private void SelectTab(int index)
@@ -447,8 +385,12 @@ internal sealed partial class MainWindow
         activeTab = index;
         overviewPage.Visible = index == 0;
         routingPage.Visible = index == 1;
+        diagnosticsPage.Visible = index == 2;
+        subscriptionsPage.Visible = index == 3;
         overviewTabButton.Invalidate();
         routingTabButton.Invalidate();
+        diagnosticsTabButton.Invalidate();
+        subscriptionsTabButton.Invalidate();
+        RefreshControls();
     }
-
 }

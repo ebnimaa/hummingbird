@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -17,6 +18,9 @@ internal sealed class CoreTrafficReader : IDisposable
     private readonly Dictionary<Guid, (long Download, long Upload)> relayConnections = [];
     private long relayDownload;
     private long relayUpload;
+    private GeminiConnection? observedGeminiConnection;
+
+    public GeminiConnection? ObservedGeminiConnection => Volatile.Read(ref observedGeminiConnection);
 
     public CoreTrafficReader(TrafficEndpoint endpoint, bool subtractRelay)
     {
@@ -36,8 +40,12 @@ internal sealed class CoreTrafficReader : IDisposable
             var snapshot = await client.GetFromJsonAsync<Snapshot>("connections").ConfigureAwait(false);
             if (snapshot is null)
                 return null;
+            var connections = snapshot.Connections ?? [];
+            var gemini = NewestGeminiConnection(connections);
+            if (gemini is not null)
+                Volatile.Write(ref observedGeminiConnection, gemini);
             if (subtractRelay)
-                SubtractRelayTraffic(snapshot.Connections ?? []);
+                SubtractRelayTraffic(connections);
             return new TrafficCounters(Math.Max(0, snapshot.Download - relayDownload),
                 Math.Max(0, snapshot.Upload - relayUpload), Stopwatch.GetTimestamp());
         }
@@ -45,6 +53,24 @@ internal sealed class CoreTrafficReader : IDisposable
         {
             return null;
         }
+    }
+
+    private static GeminiConnection? NewestGeminiConnection(Connection[] connections)
+    {
+        var match = connections
+            .Where(item => item.Metadata is { Type: "tun/system", Host: { } host }
+                && WarpProfile.GeminiDomains.Contains(host.TrimEnd('.'), StringComparer.OrdinalIgnoreCase)
+                && item.Chains is { Length: > 0 })
+            .MaxBy(item => item.Start);
+        if (match?.Metadata is not { Host: { } hostname } metadata)
+            return null;
+        var outbound = match.Chains![^1];
+        if (outbound is not ("tunnel" or "warp" or "direct" or "accelerated"))
+            return null;
+        var ipVersion = IPAddress.TryParse(metadata.DestinationIp, out var address)
+            ? address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 4 : 6
+            : (int?)null;
+        return new(hostname, outbound, ipVersion);
     }
 
     private void SubtractRelayTraffic(Connection[] connections)
@@ -71,8 +97,10 @@ internal sealed class CoreTrafficReader : IDisposable
         [property: JsonPropertyName("downloadTotal")] long Download,
         [property: JsonPropertyName("uploadTotal")] long Upload,
         Connection[]? Connections);
-    private sealed record Connection(Guid Id, long Download, long Upload, ConnectionMetadata? Metadata);
-    private sealed record ConnectionMetadata(string Type);
+    private sealed record Connection(Guid Id, long Download, long Upload, ConnectionMetadata? Metadata,
+        DateTimeOffset Start, string[]? Chains);
+    private sealed record ConnectionMetadata(string Type, string? Host,
+        [property: JsonPropertyName("destinationIP")] string? DestinationIp);
 }
 
 internal sealed class TrafficMonitor

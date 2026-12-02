@@ -193,11 +193,11 @@ Could not verify the WARP IP. Retrying…	تأیید IP خروجی WARP ممکن
 Could not verify the WARP IP.	تأیید IP خروجی WARP ممکن نشد.
 Gemini is already reachable through WARP.	جمینای در حال حاضر از مسیر WARP در دسترس است.
 Gemini is reachable through WARP at {0}.	جمینای از مسیر WARP با IP {0} در دسترس است.
-WARP IP changed to {0}, but Gemini is still blocked.	IP خروجی WARP به {0} تغییر کرد، اما جمینای همچنان مسدود است.
-Google still blocked this WARP exit. Retrying…	گوگل همچنان این خروجی WARP را مسدود کرده است. تلاش دوباره…
-Google still blocked this WARP exit.	گوگل همچنان این خروجی WARP را مسدود کرده است.
+WARP IP changed to {0}, but the Gemini check still failed.	IP خروجی WARP به {0} تغییر کرد، اما آزمون جمینای همچنان ناموفق بود.
+Gemini check still failed. Retrying…	آزمون جمینای همچنان ناموفق بود. تلاش دوباره…
+Gemini check still failed.	آزمون جمینای همچنان ناموفق بود.
 WARP exit search cancelled.	جست‌وجوی خروجی WARP لغو شد.
-Could not find a WARP exit that Gemini accepts after 5 tries.	پس از ۵ تلاش، خروجی WARP قابل‌قبولی برای جمینای پیدا نشد.
+Could not verify a Gemini response through WARP after 5 tries.	پس از ۵ تلاش، دریافت پاسخ از جمینای از طریق وارپ تأیید نشد.
 Select a profile before refreshing WARP.	پیش از یافتن خروجی WARP، یک نمایه انتخاب کنید.
 Could not save the working WARP exit.	ذخیرهٔ خروجی کارآمد WARP ممکن نشد.
 Connect to your VPN before refreshing WARP.	پیش از تازه‌سازی WARP به VPN خود متصل شوید.
@@ -267,3 +267,67 @@ Save	ذخیره
 Paste a WireGuard WARP configuration (wgcf-profile.conf) or register a new WARP profile through your active VPN.	تنظیمات WireGuard WARP (فایل wgcf-profile.conf) را اینجا بچسبانید یا از طریق VPN فعال یک نمایهٔ جدید ثبت‌نام کنید.
 Connect to your VPN first to register or rotate WARP automatically, or paste a config above.	برای ثبت‌نام یا تغییر خودکار WARP ابتدا به VPN متصل شوید، یا تنظیمات را در کادر بالا بچسبانید.
 WARP registered. Click Save to apply it.	ثبت‌نام WARP انجام شد. برای اعمال، دکمهٔ ذخیره را بزنید.
+Connection	اتصال
+Diagnostics	عیب‌یابی
+App menu	منوی برنامه
+Compare routes	مقایسهٔ مسیرها
+Gemini over WARP uses IPv6 only	جمینای در وارپ فقط از IPv6 استفاده کند
+Gemini route comparison	مقایسهٔ مسیرهای جمینای
+Ready to compare Gemini routes.	آمادهٔ مقایسهٔ مسیرهای جمینای
+Connect a profile to compare routes.	برای مقایسهٔ مسیرها، ابتدا متصل شوید.
+Cloudflare WARP	وارپ کلادفلر
+Direct / bypass	مستقیم، خارج از تونل
+Base tunnel	تونل اصلی
+VLESS or VMess	VLESS یا VMess
+Base tunnel → WARP	وارپ از طریق تونل اصلی
+{0} via {1} · IPv{2}	{0} از مسیر {1}، IPv{2}
+{0} via {1}	{0} از مسیر {1}
+No Gemini connection observed in this session.	در این اتصال، ترافیکی از جمینای شناسایی نشد.
+Comparing routes…	در حال مقایسهٔ مسیرها…
+Comparison complete	مقایسه انجام شد
+Comparison cancelled	مقایسه لغو شد
+HTTP {0}	HTTP {0}
+Page responded	صفحه پاسخ داد
+Google sign-in redirect	هدایت به صفحهٔ ورود گوگل
+Google unusual traffic challenge	هشدار ترافیک غیرعادی گوگل
+Redirect received	پاسخ تغییر مسیر دریافت شد
+HTTP error response	پاسخ خطای HTTP
+DNS lookup failed	یافتن نشانی با DNS انجام نشد
+TLS connection failed	برقراری ارتباط TLS انجام نشد
+Tunnel or connection failed	ارتباط از این مسیر برقرار نشد
+Request timed out	مهلت پاسخ تمام شد
+Enable WARP to test this route	برای آزمودن این مسیر، وارپ را روشن کنید
+Redirect to {0}	تغییر مسیر به {0}
+First response: HTTP {0}	پاسخ اول: HTTP {0}
+First response: HTTP {0} → {1}	پاسخ اول: HTTP {0}، هدایت به {1}
+Browser traffic	ترافیک مرورگر
+Open Gemini in your browser to see the last route the engine observed.	جمینای را در مرورگر باز کنید تا آخرین مسیر شناسایی‌شده را ببینید.
+These checks are signed out. A response alone cannot confirm account access.	آزمون بدون ورود به گوگل انجام می‌شود. پاسخ صفحه به‌تنهایی دسترسی حساب را تأیید نمی‌کند.
+One domain per line, or separate domains with commas.	هر دامنه را در یک خط بنویسید یا با ویرگول جدا کنید.
+This VLESS encryption requires a TCP REALITY profile.	این رمزنگاری VLESS به نمایهٔ TCP REALITY نیاز دارد.
+The REALITY post-quantum verification key is invalid.	کلید اعتبارسنجی پساکوانتومی REALITY نامعتبر است.
+Extract the entire ZIP to use the bundled Xray engine.	برای استفاده از موتور Xray، همهٔ فایل‌های ZIP را استخراج کنید.
+This profile requires the bundled Xray engine.	این نمایه به موتور Xray نیاز دارد.
+Uses Xray for this profile	این نمایه از Xray استفاده می‌کند
+Xray tunnel active	تونل Xray فعال است
+Subscriptions	اشتراک‌ها
+Add and import	افزودن و وارد کردن
+Refresh	به‌روزرسانی
+Saved subscriptions	اشتراک‌های ذخیره‌شده
+Add subscription	افزودن اشتراک
+Subscription URL	نشانی اشتراک
+Imports VLESS and VMess from plain-text or Base64 lists.	نمایه‌های VLESS و VMess را از فهرست متنی یا Base64 وارد می‌کند.
+No subscriptions saved.	هنوز اشتراکی ذخیره نشده است.
+{0} imported profiles	{0} نمایهٔ واردشده
+Enter a valid HTTP or HTTPS subscription URL.	یک نشانی معتبر HTTP یا HTTPS برای اشتراک وارد کنید.
+Downloading subscription…	در حال دریافت اشتراک…
+Could not save subscription profiles.	ذخیرهٔ نمایه‌های اشتراک انجام نشد.
+Subscription updated · {0} usable · {1} skipped	اشتراک به‌روز شد؛ {0} قابل استفاده و {1} رد شده
+Subscription download cancelled.	دریافت اشتراک لغو شد.
+Subscription server returned HTTP {0}.	سرور اشتراک پاسخ HTTP {0} را برگرداند.
+Could not download the subscription. Check your connection.	دریافت اشتراک انجام نشد. اتصال خود را بررسی کنید.
+Remove this subscription and its imported profiles?	این اشتراک و نمایه‌های واردشدهٔ آن حذف شوند؟
+Subscription removed.	اشتراک حذف شد.
+The subscription contains no usable VLESS or VMess links.	اشتراک پیوند قابل‌استفادهٔ VLESS یا VMess ندارد.
+The subscription exceeds the size or profile limit.	حجم اشتراک یا تعداد نمایه‌های آن از حد مجاز بیشتر است.
+The subscription download timed out.	مهلت دریافت اشتراک تمام شد.

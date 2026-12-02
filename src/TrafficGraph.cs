@@ -6,12 +6,12 @@ namespace LinkTunnel;
 internal sealed class TrafficGraph : Control
 {
     private const int HistorySeconds = 60;
-    private static readonly Color DownloadColor = Color.FromArgb(128, 186, 243);
-    private static readonly Color UploadColor = Color.FromArgb(112, 213, 183);
-    private static readonly Color Subtle = Color.FromArgb(151, 169, 195);
-    private static readonly Color Grid = Color.FromArgb(40, 55, 79);
-    private readonly Font title = new("Segoe UI", 15, FontStyle.Bold);
-    private readonly Font value = new("Segoe UI", 21, FontStyle.Bold);
+    private static readonly Color DownloadColor = DashboardTheme.Action;
+    private static readonly Color UploadColor = Color.FromArgb(247, 185, 140);
+    private static readonly Color Subtle = DashboardTheme.Muted;
+    private static readonly Color Grid = DashboardTheme.Divider;
+    private readonly Font title = new("Segoe UI", 11, FontStyle.Bold);
+    private readonly Font value = new("Consolas", 17, FontStyle.Bold);
     private readonly Font small = new("Segoe UI", 9);
     private readonly Queue<(long Time, TrafficRate Rate)> history = new();
     private string emptyMessage = L.T("Connect to see live traffic");
@@ -67,21 +67,23 @@ internal sealed class TrafficGraph : Control
             return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var background = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 15);
-        using var surface = new LinearGradientBrush(ClientRectangle, DashboardTheme.Night, Color.FromArgb(27, 41, 67), 25);
+        using var background = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 5);
+        using var surface = new SolidBrush(DashboardTheme.Night);
+        using var border = new Pen(DashboardTheme.Border);
         g.FillPath(surface, background);
+        g.DrawPath(border, background);
 
         var dpi = DeviceDpi / 96f;
         var inset = 21 * dpi;
-        var metricY = 66 * dpi;
+        var metricY = 54 * dpi;
         var leading = L.Persian ? Width - inset : inset;
         var second = L.Persian ? Width / 2f - 6 * dpi : Math.Max(170 * dpi, Width * .50f);
-        Put(g, L.T("Live traffic"), title, Color.White, leading, 18 * dpi, L.Persian);
+        Put(g, L.T("Live traffic"), title, DashboardTheme.Ink, leading, 15 * dpi, L.Persian);
         if (uptime is { } elapsed)
         {
             var clock = L.Digits(elapsed.ToString(@"hh\:mm\:ss"));
             var time = elapsed.TotalDays >= 1 ? L.F("{0}d {1}", L.Number((int)elapsed.TotalDays), clock) : clock;
-            Put(g, L.F("Connected for {0}", time), small, Subtle, leading, 45 * dpi, L.Persian);
+            Put(g, L.F("Connected for {0}", time), small, Subtle, leading, 36 * dpi, L.Persian);
         }
 
         var current = history.Count > 0 ? history.Last().Rate : new TrafficRate();
@@ -95,7 +97,7 @@ internal sealed class TrafficGraph : Control
             Put(g, L.F("{0} this session", FormatBytes(counters.UploadBytes)), small, Subtle, second, metricY + 49 * dpi, L.Persian);
         }
 
-        var plot = RectangleF.FromLTRB(inset, 148 * dpi, Width - 87 * dpi, Height - 48 * dpi);
+        var plot = RectangleF.FromLTRB(inset, 126 * dpi, Width - 82 * dpi, Height - 35 * dpi);
         if (plot.Width < 20 || plot.Height < 45)
             return;
         var peak = history.Count == 0 ? 0 : history.Max(sample => Math.Max(sample.Rate.Download, sample.Rate.Upload));
@@ -108,11 +110,6 @@ internal sealed class TrafficGraph : Control
             var speed = ceiling * (4 - row) / 4d;
             var label = L.Persian ? L.Number(speed * 8 / 1_000_000, "0.###") : FormatRate(speed);
             Put(g, label, small, Subtle, plot.Right + 8 * dpi, y - 8 * dpi);
-        }
-        for (var column = 0; column < 4; column++)
-        {
-            var x = plot.Left + plot.Width * column / 3f;
-            g.DrawLine(grid, x, plot.Top, x, plot.Bottom);
         }
 
         if (history.Count > 0)

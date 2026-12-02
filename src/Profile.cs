@@ -19,20 +19,57 @@ internal static class Profile
 
         var fields = ParseQuery(uri.Query);
         string Field(string key) => fields.GetValueOrDefault(key) ?? "";
-        if (Field("encryption") is not ("" or "none"))
+        var encryption = UnescapeKey(Field("encryption"));
+        var verifier = UnescapeKey(Field("pqv"));
+        if (encryption is not ("" or "none") && !IsXrayEncryption(encryption))
             throw new FormatException(L.T("This VLESS encryption option is unsupported."));
+        var requiresXray = encryption is not ("" or "none") || verifier.Length > 0;
+        if (requiresXray && (Field("security") != "reality" || Field("type") is not ("" or "tcp" or "raw")))
+            throw new FormatException(L.T("This VLESS encryption requires a TCP REALITY profile."));
+        if (verifier.Length > 0 && !HasKeySize(verifier, 1952))
+            throw new FormatException(L.T("The REALITY post-quantum verification key is invalid."));
 
         var outbound = Base("vless", uri.IdnHost.Trim('[', ']'), uri.Port, Uri.UnescapeDataString(uri.UserInfo));
         var flow = Field("flow");
         if (flow.Equals("xtls-rprx-vision-udp443", StringComparison.OrdinalIgnoreCase))
-            flow = "xtls-rprx-vision";
-        if (flow is not ("" or "xtls-rprx-vision"))
+            flow = requiresXray ? "xtls-rprx-vision-udp443" : "xtls-rprx-vision";
+        if (flow is not ("" or "xtls-rprx-vision" or "xtls-rprx-vision-udp443"))
             throw new FormatException(L.T("This VLESS flow is unsupported."));
         Put(outbound, "flow", flow);
         AddTransport(outbound, Field("type"), Field("host"), Field("path"), Field("serviceName"), Field("headerType"), Field("mode"));
         AddTls(outbound, Field("security"), Field("sni").Replace(@"\.", "."), Field("host"), Field("alpn"), Field("fp"),
-            Field("pbk").Replace(@"\_", "_").Replace(@"\-", "-"), Field("sid"), Field("allowInsecure"));
+            UnescapeKey(Field("pbk")), Field("sid"), Field("allowInsecure"));
+        if (requiresXray)
+        {
+            outbound["xray_encryption"] = encryption.Length > 0 ? encryption : "none";
+            Put(outbound, "xray_reality_verify", verifier);
+        }
         return outbound;
+    }
+
+    public static bool RequiresXray(Dictionary<string, object> profile) => profile.ContainsKey("xray_encryption");
+
+    private static string UnescapeKey(string value) => value.Replace(@"\_", "_").Replace(@"\-", "-");
+
+    private static bool IsXrayEncryption(string value)
+    {
+        var parts = value.Split('.');
+        if (parts.Length < 4 || parts[0] != "mlkem768x25519plus"
+            || parts[1] is not ("native" or "xorpub" or "random") || parts[2] is not ("0rtt" or "1rtt"))
+            return false;
+        var keys = parts.Skip(3).SkipWhile(part => part.Length < 20 && part.Length > 0
+            && part.All(c => char.IsAsciiDigit(c) || c == '-')).ToArray();
+        return keys.Length > 0 && keys.All(key => HasKeySize(key, 32, 1184));
+    }
+
+    private static bool HasKeySize(string value, params int[] sizes)
+    {
+        if (value.Length > 4096 || value.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')))
+            return false;
+        var standard = value.Replace('-', '+').Replace('_', '/');
+        standard = standard.PadRight((standard.Length + 3) / 4 * 4, '=');
+        Span<byte> decoded = stackalloc byte[3072];
+        return Convert.TryFromBase64String(standard, decoded, out var length) && sizes.Contains(length);
     }
 
     public static string ExtractSpiderX(string input)
@@ -45,7 +82,7 @@ internal static class Profile
         return spx.Length > 0 ? spx : "/";
     }
 
-    private static string NormalizeInput(string input)
+    internal static string NormalizeInput(string input)
     {
         input = input.Trim();
         // Chat and Markdown can escape the scheme colon in copied share links.
