@@ -4,7 +4,7 @@ The Windows x64 bundle includes the following unmodified upstream executables an
 
 ## sing-box 1.13.14
 
-The package includes `engine/sing-box.exe` and its accompanying `engine/libcronet.dll` from the official Windows amd64 release. The upstream notice and GPL text are in `engine/LICENSE` and `engine/GPL-3.0.txt`. The bundled Cronet and Wintun notices are in the same directory.
+The package includes `engine/sing-box.exe` and its accompanying `engine/libcronet.dll` from the official Windows amd64 release. The upstream notice and GPL text are in `engine/LICENSE` and `engine/GPL-3.0.txt`. The Cronet notice is in `engine/LICENSE-Cronet.txt`.
 
 [Official release](https://github.com/SagerNet/sing-box/releases/tag/v1.13.14) · [Corresponding sing-box source](https://github.com/SagerNet/sing-box/tree/v1.13.14) · [Windows build and Cronet revision selection](https://github.com/SagerNet/sing-box/blob/v1.13.14/.github/workflows/build.yml#L555-L604)
 

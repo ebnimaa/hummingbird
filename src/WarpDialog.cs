@@ -205,6 +205,11 @@ internal sealed class WarpDialog : Form
 
     private void Save()
     {
+        if (SavedDirectly && Profile is { } saved && config.Text == saved.ToWgcf())
+        {
+            DialogResult = DialogResult.OK;
+            return;
+        }
         try
         {
             var parsed = WarpProfile.Parse(config.Text);

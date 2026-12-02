@@ -18,7 +18,14 @@ internal interface ITunnelSession : IAsyncDisposable
     Task<TrafficCounters?> ReadTrafficAsync();
 }
 
-internal sealed class Tunnel : ITunnelSession
+internal interface IWarpTunnelSession : ITunnelSession
+{
+    Task<WarpProfile> RegisterWarpAsync(CancellationToken token);
+    Task<string> GetWarpExitIpAsync(CancellationToken token);
+    Task<bool> IsGeminiAccessibleAsync(CancellationToken token);
+}
+
+internal sealed class Tunnel : IWarpTunnelSession
 {
     public const string Version = "1.13.14";
     public const string InterfaceName = "LinkTunnel";
@@ -377,7 +384,7 @@ internal sealed class Tunnel : ITunnelSession
 
     private sealed class TunSetupException(string message) : InvalidOperationException(message);
 
-    internal Task<WarpProfile> RegisterWarpAsync(CancellationToken token = default)
+    public Task<WarpProfile> RegisterWarpAsync(CancellationToken token)
     {
         if (!Running)
             throw new InvalidOperationException(L.T("Connect to your VPN before registering WARP."));

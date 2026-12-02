@@ -37,9 +37,9 @@ internal sealed partial class MainWindow
             Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, AutoSize = true,
             BackColor = DashboardTheme.Background, Margin = new Padding(0)
         };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         var brand = new FlowLayoutPanel
         {
@@ -61,7 +61,7 @@ internal sealed partial class MainWindow
         var navPill = new FlowLayoutPanel
         {
             AutoSize = true, WrapContents = false, Anchor = AnchorStyles.None,
-            BackColor = DashboardTheme.Input, Padding = new Padding(4, 3, 4, 3), Margin = new Padding(0)
+            BackColor = DashboardTheme.Input, Padding = new Padding(4, 3, 4, 3), Margin = new Padding(12, 0, 12, 0)
         };
         navPill.Paint += (_, e) =>
         {
@@ -398,7 +398,7 @@ internal sealed partial class MainWindow
             e.Graphics.DrawRectangle(pen, 0, 0, statusBox.Width - 1, statusBox.Height - 1);
         };
         warpPill.Margin = new Padding(0, 0, 0, 6);
-        warpDetail.MaximumSize = new Size(420, 0);
+        warpDetail.MaximumSize = new Size(340, 0);
         warpDetail.Margin = new Padding(0);
         statusBox.Controls.Add(warpPill, 0, 0);
         statusBox.Controls.Add(warpDetail, 0, 1);

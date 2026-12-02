@@ -32,6 +32,7 @@ internal static class WarpRegistration
 
     private static async Task RunAsync(string workingDirectory, string[] arguments, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var startInfo = new ProcessStartInfo(EnginePath)
         {
             UseShellExecute = false,
@@ -51,10 +52,14 @@ internal static class WarpRegistration
         {
             await process.WaitForExitAsync(token);
         }
-        catch
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) when (process.HasExited) { }
+            }
+            await process.WaitForExitAsync();
             throw;
         }
         var output = (await outputTask).Trim();

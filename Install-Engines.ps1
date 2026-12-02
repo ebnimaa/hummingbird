@@ -72,6 +72,9 @@ try {
     New-Item -ItemType Directory -Path $wgcfTarget -Force | Out-Null
     Copy-Item -LiteralPath $wgcfBinary -Destination (Join-Path $wgcfTarget 'wgcf.exe') -Force
     Copy-Item -LiteralPath $wgcfLicense -Destination (Join-Path $wgcfTarget 'LICENSE') -Force
+    foreach ($notice in @('GPL-3.0.txt', 'LICENSE-Cronet.txt')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "licenses/$notice") -Destination (Join-Path $Destination 'engine') -Force
+    }
     Write-Host 'Engines installed. Open Hummingbird.exe to get started.'
 } finally {
     $resolved = [IO.Path]::GetFullPath($temporary)
