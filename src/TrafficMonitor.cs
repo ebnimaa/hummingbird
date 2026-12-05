@@ -19,6 +19,7 @@ internal sealed class CoreTrafficReader : IDisposable
     private long relayDownload;
     private long relayUpload;
     private GeminiConnection? observedGeminiConnection;
+    private DateTimeOffset observedGeminiStart;
 
     public GeminiConnection? ObservedGeminiConnection => Volatile.Read(ref observedGeminiConnection);
 
@@ -41,9 +42,12 @@ internal sealed class CoreTrafficReader : IDisposable
             if (snapshot is null)
                 return null;
             var connections = snapshot.Connections ?? [];
-            var gemini = NewestGeminiConnection(connections);
-            if (gemini is not null)
+            var (gemini, start) = NewestGeminiConnection(connections);
+            if (gemini is not null && start >= observedGeminiStart)
+            {
+                observedGeminiStart = start;
                 Volatile.Write(ref observedGeminiConnection, gemini);
+            }
             if (subtractRelay)
                 SubtractRelayTraffic(connections);
             return new TrafficCounters(Math.Max(0, snapshot.Download - relayDownload),
@@ -55,22 +59,21 @@ internal sealed class CoreTrafficReader : IDisposable
         }
     }
 
-    private static GeminiConnection? NewestGeminiConnection(Connection[] connections)
+    private static (GeminiConnection? Connection, DateTimeOffset Start) NewestGeminiConnection(Connection[] connections)
     {
         var match = connections
             .Where(item => item.Metadata is { Type: "tun/system", Host: { } host }
                 && WarpProfile.GeminiDomains.Contains(host.TrimEnd('.'), StringComparer.OrdinalIgnoreCase)
-                && item.Chains is { Length: > 0 })
+                && item.Chains is { Length: > 0 } chains
+                && chains[^1] is ("tunnel" or "warp" or "proton" or "direct" or "accelerated"))
             .MaxBy(item => item.Start);
         if (match?.Metadata is not { Host: { } hostname } metadata)
-            return null;
+            return default;
         var outbound = match.Chains![^1];
-        if (outbound is not ("tunnel" or "warp" or "direct" or "accelerated"))
-            return null;
         var ipVersion = IPAddress.TryParse(metadata.DestinationIp, out var address)
             ? address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 4 : 6
             : (int?)null;
-        return new(hostname, outbound, ipVersion);
+        return (new(hostname, outbound, ipVersion), match.Start);
     }
 
     private void SubtractRelayTraffic(Connection[] connections)

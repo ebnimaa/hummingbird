@@ -7,3 +7,11 @@ engine/
 *.log
 *.zip
 *.pdb
+
+# Local VPN credentials and generated runtime configuration
+*.conf
+profiles*.json
+wgcf-account.toml
+wgcf-profile.toml
+.env
+.env.*

@@ -7,13 +7,16 @@ internal sealed class TrafficGraph : Control
 {
     private const int HistorySeconds = 60;
     private static readonly Color DownloadColor = DashboardTheme.Action;
-    private static readonly Color UploadColor = Color.FromArgb(247, 185, 140);
+    private static readonly Color UploadColor = Color.FromArgb(242, 188, 132);
     private static readonly Color Subtle = DashboardTheme.Muted;
     private static readonly Color Grid = DashboardTheme.Divider;
     private readonly Font title = new("Segoe UI", 11, FontStyle.Bold);
     private readonly Font value = new("Consolas", 17, FontStyle.Bold);
     private readonly Font small = new("Segoe UI", 9);
     private readonly Queue<(long Time, TrafficRate Rate)> history = new();
+    private readonly ToolTip sampleTooltip = new() { ShowAlways = true };
+    private RectangleF plotBounds;
+    private long? hoveredSample;
     private string emptyMessage = L.T("Connect to see live traffic");
     private TrafficCounters? totals;
     private TimeSpan? uptime;
@@ -30,6 +33,8 @@ internal sealed class TrafficGraph : Control
 
     public void Reset(bool connected)
     {
+        sampleTooltip.Hide(this);
+        hoveredSample = null;
         history.Clear();
         totals = null;
         uptime = connected ? TimeSpan.Zero : null;
@@ -41,6 +46,9 @@ internal sealed class TrafficGraph : Control
     public void SetUptime(TimeSpan elapsed)
     {
         uptime = elapsed;
+        TrimHistory(Stopwatch.GetTimestamp());
+        if (totals is not null && CurrentRate() is null)
+            AccessibleDescription = L.T("Traffic samples unavailable");
         Invalidate();
     }
 
@@ -50,13 +58,12 @@ internal sealed class TrafficGraph : Control
         if (rate is { } speed)
         {
             history.Enqueue((counters.Timestamp, speed));
-            while (history.TryPeek(out var oldest) && Age(oldest.Time, counters.Timestamp) > HistorySeconds)
-                history.Dequeue();
         }
-        var current = history.Count == 0 ? default : history.Last().Rate;
+        TrimHistory(counters.Timestamp);
+        var current = CurrentRate();
         AccessibleDescription = L.F("Download {0}, {1} this session. Upload {2}, {3} this session.",
-            FormatRate(current.Download), FormatBytes(counters.DownloadBytes),
-            FormatRate(current.Upload), FormatBytes(counters.UploadBytes));
+            current is { } download ? FormatRate(download.Download) : "—", FormatBytes(counters.DownloadBytes),
+            current is { } upload ? FormatRate(upload.Upload) : "—", FormatBytes(counters.UploadBytes));
         Invalidate();
     }
 
@@ -67,7 +74,7 @@ internal sealed class TrafficGraph : Control
             return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var background = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 5);
+        using var background = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 10);
         using var surface = new SolidBrush(DashboardTheme.Night);
         using var border = new Pen(DashboardTheme.Border);
         g.FillPath(surface, background);
@@ -86,11 +93,13 @@ internal sealed class TrafficGraph : Control
             Put(g, L.F("Connected for {0}", time), small, Subtle, leading, 36 * dpi, L.Persian);
         }
 
-        var current = history.Count > 0 ? history.Last().Rate : new TrafficRate();
+        var current = CurrentRate();
         Put(g, L.Persian ? L.T("Download (Mbps)") : "Download", small, DownloadColor, leading, metricY, L.Persian);
-        Put(g, FormatMetric(current.Download), value, Color.White, leading, metricY + 18 * dpi, L.Persian);
+        Put(g, current is { } download ? FormatMetric(download.Download) : "—", value, DashboardTheme.Ink,
+            leading, metricY + 18 * dpi, L.Persian);
         Put(g, L.Persian ? L.T("Upload (Mbps)") : "Upload", small, UploadColor, second, metricY, L.Persian);
-        Put(g, FormatMetric(current.Upload), value, Color.White, second, metricY + 18 * dpi, L.Persian);
+        Put(g, current is { } upload ? FormatMetric(upload.Upload) : "—", value, DashboardTheme.Ink,
+            second, metricY + 18 * dpi, L.Persian);
         if (totals is { } counters)
         {
             Put(g, L.F("{0} this session", FormatBytes(counters.DownloadBytes)), small, Subtle, leading, metricY + 49 * dpi, L.Persian);
@@ -98,6 +107,7 @@ internal sealed class TrafficGraph : Control
         }
 
         var plot = RectangleF.FromLTRB(inset, 126 * dpi, Width - 82 * dpi, Height - 35 * dpi);
+        plotBounds = plot;
         if (plot.Width < 20 || plot.Height < 45)
             return;
         var peak = history.Count == 0 ? 0 : history.Max(sample => Math.Max(sample.Rate.Download, sample.Rate.Upload));
@@ -114,14 +124,19 @@ internal sealed class TrafficGraph : Control
 
         if (history.Count > 0)
         {
-            var last = history.Last().Time;
-            DrawSeries(g, plot, last, ceiling, DownloadColor, false);
-            DrawSeries(g, plot, last, ceiling, UploadColor, true);
+            var now = Stopwatch.GetTimestamp();
+            var state = g.Save();
+            g.SetClip(plot);
+            DrawSeries(g, plot, now, ceiling, DownloadColor, false);
+            DrawSeries(g, plot, now, ceiling, UploadColor, true);
+            DrawHover(g, plot, now, ceiling);
+            g.Restore(state);
         }
         else
         {
-            var size = g.MeasureString(emptyMessage, small);
-            Put(g, emptyMessage, small, Subtle, plot.Left + (plot.Width - size.Width) / 2,
+            var message = totals is null ? emptyMessage : L.T("Traffic samples unavailable");
+            var size = g.MeasureString(message, small);
+            Put(g, message, small, Subtle, plot.Left + (plot.Width - size.Width) / 2,
                 plot.Top + (plot.Height - size.Height) / 2);
         }
         Put(g, L.T("60 seconds ago"), small, Subtle, plot.Left, plot.Bottom + 10 * dpi);
@@ -153,6 +168,67 @@ internal sealed class TrafficGraph : Control
     }
 
     private static double Age(long time, long now) => (now - time) / (double)Stopwatch.Frequency;
+
+    private void DrawHover(Graphics graphics, RectangleF plot, long now, double ceiling)
+    {
+        if (hoveredSample is not { } tick)
+            return;
+        var match = history.FirstOrDefault(sample => sample.Time == tick);
+        if (match.Time != tick)
+            return;
+        var x = plot.Right - (float)(plot.Width * Age(tick, now) / HistorySeconds);
+        using var guide = new Pen(Color.FromArgb(110, DashboardTheme.Muted)) { DashStyle = DashStyle.Dot };
+        graphics.DrawLine(guide, x, plot.Top, x, plot.Bottom);
+        foreach (var (speed, color) in new[] { (match.Rate.Download, DownloadColor), (match.Rate.Upload, UploadColor) })
+        {
+            var y = plot.Bottom - (float)(plot.Height * speed / ceiling);
+            using var brush = new SolidBrush(color);
+            graphics.FillEllipse(brush, x - 4, y - 4, 8, 8);
+        }
+    }
+
+    private TrafficRate? CurrentRate() => history.Count > 0 && Age(history.Last().Time, Stopwatch.GetTimestamp()) <= 3
+        ? history.Last().Rate : null;
+
+    private void TrimHistory(long now)
+    {
+        while (history.TryPeek(out var oldest) && Age(oldest.Time, now) > HistorySeconds)
+            history.Dequeue();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (!plotBounds.Contains(e.Location) || history.Count == 0 || plotBounds.Width <= 0)
+        {
+            sampleTooltip.Hide(this);
+            if (hoveredSample is not null)
+                Invalidate();
+            hoveredSample = null;
+            return;
+        }
+        var latest = Stopwatch.GetTimestamp();
+        var seconds = (plotBounds.Right - e.X) / plotBounds.Width * HistorySeconds;
+        var sample = history.MinBy(item => Math.Abs(Age(item.Time, latest) - seconds));
+        if (sample.Time == hoveredSample)
+            return;
+        hoveredSample = sample.Time;
+        Invalidate();
+        var age = Math.Max(0, Age(sample.Time, latest));
+        sampleTooltip.Show(L.F("{0} seconds ago", L.Number(age)) + Environment.NewLine
+            + L.T("Download") + "  " + FormatRate(sample.Rate.Download) + Environment.NewLine
+            + L.T("Upload") + "  " + FormatRate(sample.Rate.Upload), this,
+            Math.Min(e.X + 12, Math.Max(0, Width - 170)), Math.Max(0, e.Y - 62), 3000);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        sampleTooltip.Hide(this);
+        if (hoveredSample is not null)
+            Invalidate();
+        hoveredSample = null;
+        base.OnMouseLeave(e);
+    }
 
     private static double ChartCeiling(double peak)
     {
@@ -194,6 +270,7 @@ internal sealed class TrafficGraph : Control
     {
         if (disposing)
         {
+            sampleTooltip.Dispose();
             title.Dispose();
             value.Dispose();
             small.Dispose();

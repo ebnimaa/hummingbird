@@ -109,12 +109,19 @@ internal static class Profile
 
     private static Dictionary<string, object> ParseVmess(string payload, out string suggestedName)
     {
+        var parts = payload.Split('#', 2);
+        payload = Uri.UnescapeDataString(parts[0]).Replace('-', '+').Replace('_', '/');
+        payload = string.Concat(payload.Where(character => !char.IsWhiteSpace(character)));
+        payload = payload.PadRight((payload.Length + 3) / 4 * 4, '=');
+        byte[] json;
+        try { json = Convert.FromBase64String(payload); }
+        catch (FormatException)
+        {
+            throw new FormatException(L.T("Invalid VMess share link. Expected a Base64-encoded JSON profile."));
+        }
         try
         {
-            var parts = payload.Split('#', 2);
-            payload = Uri.UnescapeDataString(parts[0]).Replace('-', '+').Replace('_', '/');
-            payload = payload.PadRight((payload.Length + 3) / 4 * 4, '=');
-            using var doc = JsonDocument.Parse(Convert.FromBase64String(payload));
+            using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
                 throw new FormatException(L.T("The VMess link must contain a JSON profile."));
             string Field(string key) => doc.RootElement.TryGetProperty(key, out var value)
@@ -142,10 +149,6 @@ internal static class Profile
             return outbound;
         }
         catch (JsonException) { throw new FormatException(L.T("Invalid VMess JSON in the share link.")); }
-        catch (FormatException e) when (e.Message.Contains("Base-64", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new FormatException(L.T("Invalid VMess share link. Expected a Base64-encoded JSON profile."));
-        }
     }
 
     private static Dictionary<string, object> Base(string type, string host, int port, string id)
@@ -156,7 +159,13 @@ internal static class Profile
         if (!Guid.TryParse(id, out var uuid))
             throw new FormatException(L.T("The profile needs a valid UUID."));
         if (!IPAddress.TryParse(host, out _))
-            host = new IdnMapping().GetAscii(host);
+        {
+            try { host = new IdnMapping().GetAscii(host); }
+            catch (ArgumentException)
+            {
+                throw new FormatException(L.T("The profile needs a valid server address and port."));
+            }
+        }
         return new() { ["type"] = type, ["tag"] = "tunnel", ["server"] = host,
             ["server_port"] = port, ["uuid"] = uuid.ToString("D") };
     }

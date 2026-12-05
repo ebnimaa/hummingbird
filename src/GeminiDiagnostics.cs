@@ -5,7 +5,8 @@ internal enum GeminiOutcome { Response, SignIn, Challenge, Redirect, HttpError, 
 internal sealed record GeminiResult(GeminiOutcome Outcome, int? HttpStatus = null, string? Redirect = null,
     int? FirstStatus = null, long? ElapsedMs = null, string? FirstRedirect = null);
 
-internal sealed record RouteComparison(GeminiResult Base, GeminiResult Warp);
+internal sealed record RouteComparison(GeminiResult Base, GeminiResult SecondHop, string? BaseExitIp = null,
+    string? SecondHopExitIp = null);
 internal sealed record GeminiConnection(string Host, string Outbound, int? IpVersion);
 
 internal interface IRouteDiagnostics

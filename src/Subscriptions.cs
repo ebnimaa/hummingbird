@@ -138,7 +138,11 @@ internal static class Subscriptions
             if (existing is not null)
             {
                 claimed.Add(existing.Id);
-                refreshed.Add(existing with { Name = name, Link = node.Link });
+                refreshed.Add(existing with
+                {
+                    Name = name, Link = node.Link,
+                    LowLatency = existing.LowLatency && XrayBridge.SupportsAcceleration(Profile.Parse(node.Link))
+                });
             }
             else
             {

@@ -1,15 +1,13 @@
 # Hummingbird v1.4.1
 
-- **VLESS encryption support:** TCP REALITY profiles using ML-KEM/X25519 or an ML-DSA-65 verifier automatically use the bundled Xray engine.
-- **Subscriptions:** Import and refresh plain-text or Base64 VLESS and VMess feeds in a separate tab. Subscription URLs are stored with the encrypted profiles.
+- Polished deep-blue interface with subtle button and toggle animations, solid keyboard focus, and improved English and Persian layouts.
+- Proton VPN WireGuard import as an optional second hop, with encrypted per-profile settings and optional IPv6. WARP and Proton configurations can both be saved; one provider is active at a time.
+- Improved app selection, selected-app filtering, profile recovery, and readable connection error details.
+- More responsive traffic graph with separate download/upload rates, sample inspection, and stale-data handling.
+- VLESS ML-KEM/X25519 encryption and REALITY ML-DSA-65 support through bundled Xray; subscription import and refresh.
+- Public navigation includes Connection, Routing, and Subscriptions. Diagnostics and the Test Proton shortcut have been removed.
+- Windows x64 bundle includes the .NET runtime, sing-box 1.13.14 with Cronet, Xray 26.7.11, and wgcf 2.3.1. No personal profiles, subscription URLs, or WireGuard configurations are included.
 
-- **New Windows interface:** A sidebar connects the redesigned Connection, Routing, and Diagnostics screens in English and Persian.
-- **Compare Gemini routes:** See what the base tunnel and WARP return, including HTTP status, sign-in or unusual-traffic redirects, and connection failures. The same screen shows Gemini browser traffic when sing-box can identify its route.
-- **Optional IPv6-only WARP routing:** Turn off the per-profile Gemini IPv6 restriction to allow IPv4 and IPv6 through WARP. Existing profiles keep their previous setting.
-- **Windows x64 bundle:** Includes the .NET runtime, sing-box 1.13.14, Xray 26.7.11, and wgcf 2.3.1. This release is unsigned.
+This release is unsigned. Exit the old app from its tray menu before opening the new version. Existing profiles remain stored locally under your Windows account.
 
-Consumer WARP uses shared exit addresses, so Google can still block all exits assigned during a five-attempt search. The proxy server must relay the UDP traffic required by WireGuard.
-
-To update, choose **Exit** from the old Hummingbird tray menu before opening the new build. Your existing profiles load from your Windows account.
-
-[Engine source and notices](THIRD-PARTY-NOTICES.md)
+[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.1/THIRD-PARTY-NOTICES.md)

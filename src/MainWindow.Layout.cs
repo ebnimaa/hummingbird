@@ -17,24 +17,23 @@ internal sealed partial class MainWindow
         var pages = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new(25, 16, 25, 22) };
         overviewPage.Controls.Add(BuildOverviewPage());
         routingPage.Controls.Add(BuildRoutingPage());
-        diagnosticsPage.Controls.Add(BuildDiagnosticsPage());
         subscriptionsPage.Controls.Add(BuildSubscriptionsPage());
-        pages.Controls.AddRange([overviewPage, routingPage, diagnosticsPage, subscriptionsPage]);
+        pages.Controls.AddRange([overviewPage, routingPage, subscriptionsPage]);
         shell.Controls.Add(pages, 1, 0);
         Controls.Add(shell);
     }
 
     private Control BuildRail()
     {
-        var rail = Stack(8);
-        rail.Padding = new(13, 20, 13, 17);
+        var rail = Stack(7);
+        rail.Padding = new(13, 22, 13, 17);
         rail.BackColor = DashboardTheme.Rail;
-        rail.RowStyles[6] = new(SizeType.Percent, 100);
+        rail.RowStyles[5] = new(SizeType.Percent, 100);
 
         var image = windowIcon.ToBitmap();
         var mark = new PictureBox
         {
-            Image = image, Size = new(33, 33), SizeMode = PictureBoxSizeMode.Zoom,
+            Image = image, Size = new(38, 38), SizeMode = PictureBoxSizeMode.Zoom,
             Anchor = AnchorStyles.Left, Margin = new(3, 0, 0, 8)
         };
         mark.Disposed += (_, _) => image.Dispose();
@@ -43,7 +42,7 @@ internal sealed partial class MainWindow
         name.Margin = new(3, 0, 0, 22);
         rail.Controls.Add(name, 0, 1);
 
-        var navigation = new[] { overviewTabButton, routingTabButton, diagnosticsTabButton, subscriptionsTabButton };
+        var navigation = new[] { overviewTabButton, routingTabButton, subscriptionsTabButton };
         for (var index = 0; index < navigation.Length; index++)
         {
             var tab = index;
@@ -57,7 +56,7 @@ internal sealed partial class MainWindow
         DashboardTheme.StyleButton(menuButton, subtle: true);
         menuButton.Dock = DockStyle.Fill;
         menuButton.Margin = Padding.Empty;
-        rail.Controls.Add(menuButton, 0, 7);
+        rail.Controls.Add(menuButton, 0, 6);
         return rail;
     }
 
@@ -108,6 +107,11 @@ internal sealed partial class MainWindow
         connect.Margin = new(0, 0, 0, 1);
         connect.Font = new("Segoe UI", 10.5f, FontStyle.Bold);
         identity.Controls.Add(connect, 0, 2);
+        profileRoute.AutoSize = false;
+        profileRoute.AutoEllipsis = true;
+        profileRoute.Dock = DockStyle.Fill;
+        profileRoute.TextAlign = L.Persian ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft;
+        identity.Controls.Add(profileRoute, 0, 3);
         surface.Controls.Add(identity, 0, 0);
 
         var settings = Stack(3);
@@ -115,7 +119,7 @@ internal sealed partial class MainWindow
         settings.Padding = new(13, 6, 13, 5);
         for (var i = 0; i < 3; i++)
             settings.RowStyles[i] = new(SizeType.Percent, 100f / 3);
-        settings.Controls.Add(SettingRow("WARP (AI & Spotify)", warpToggle, warpSubtext, warpQuickAction), 0, 0);
+        settings.Controls.Add(SettingRow("Second hop", secondHopSettings, secondHopSummary), 0, 0);
         settings.Controls.Add(SettingRow("Low latency", lowLatency, lowLatencySubtext), 0, 1);
         var routing = SettingRow("Split tunneling", splitQuickLink, splitSummary);
         settings.Controls.Add(routing, 0, 2);
@@ -198,7 +202,7 @@ internal sealed partial class MainWindow
         mode.Margin = new(0, 7, 0, 8);
         split.Controls.Add(mode, 0, 1);
         split.Controls.Add(appCount, 0, 2);
-        DashboardTheme.StyleInput(appList);
+        DashboardTheme.StyleList(appList);
         appList.Margin = new(0, 3, 0, 7);
         split.Controls.Add(appList, 0, 3);
         var note = DashboardTheme.Label(L.T("Choose which Windows apps use the VPN tunnel or bypass it directly."),
@@ -206,7 +210,23 @@ internal sealed partial class MainWindow
         note.MaximumSize = new(310, 0);
         split.Controls.Add(note, 0, 4);
         regions.Controls.Add(split, 0, 0);
-        regions.Controls.Add(BuildWarpRoutingPanel(), 1, 0);
+        var providers = Stack(2);
+        providers.RowStyles[1] = new(SizeType.Percent, 100);
+        var choices = Columns(50, 50);
+        choices.Height = 42;
+        choices.Margin = new(0, 0, 0, 10);
+        DashboardTheme.StyleTabButton(warpProviderButton, () => !showingProton);
+        DashboardTheme.StyleTabButton(protonProviderButton, () => showingProton);
+        choices.Controls.Add(warpProviderButton, 0, 0);
+        choices.Controls.Add(protonProviderButton, 1, 0);
+        providers.Controls.Add(choices, 0, 0);
+        warpProviderPanel = BuildWarpRoutingPanel();
+        protonProviderPanel = BuildProtonPanel();
+        var host = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        host.Controls.Add(warpProviderPanel);
+        host.Controls.Add(protonProviderPanel);
+        providers.Controls.Add(host, 0, 1);
+        regions.Controls.Add(providers, 1, 0);
         page.Controls.Add(regions, 0, 1);
         return page;
     }
@@ -247,75 +267,11 @@ internal sealed partial class MainWindow
         return panel;
     }
 
-    private Control BuildDiagnosticsPage()
-    {
-        var page = Stack(4);
-        page.RowStyles[2] = new(SizeType.Absolute, 184);
-        page.RowStyles[3] = new(SizeType.Percent, 100);
-        page.Controls.Add(PageHeader("Diagnostics"), 0, 0);
-
-        var toolbar = Pair(2);
-        toolbar.Margin = new(0, 0, 0, 12);
-        toolbar.Controls.Add(DashboardTheme.Label(L.T("Gemini route comparison"), 13, true), 0, 0);
-        routeStatus.MaximumSize = new(340, 0);
-        toolbar.Controls.Add(routeStatus, 0, 1);
-        DashboardTheme.StyleButton(compareRoutes, primary: true);
-        compareRoutes.Margin = Padding.Empty;
-        compareRoutes.Anchor = AnchorStyles.Right;
-        toolbar.Controls.Add(compareRoutes, 1, 0);
-        toolbar.SetRowSpan(compareRoutes, 2);
-        page.Controls.Add(toolbar, 0, 1);
-
-        var cards = Columns(50, 50);
-        var left = BuildResultPanel("Base tunnel", "VLESS or VMess", baseResult, baseDetail);
-        left.Margin = new(0, 0, 12, 0);
-        cards.Controls.Add(left, 0, 0);
-        cards.Controls.Add(BuildResultPanel("Cloudflare WARP", "Base tunnel → WARP", warpResult, warpResultDetail), 1, 0);
-        page.Controls.Add(cards, 0, 2);
-
-        var evidence = new DashboardCard(1, 5) { Margin = new(0, 12, 0, 0), Padding = new(14, 11, 14, 11) };
-        evidence.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (var i = 0; i < 4; i++)
-            evidence.RowStyles.Add(new(SizeType.AutoSize));
-        evidence.RowStyles.Add(new(SizeType.Percent, 100));
-        evidence.Controls.Add(DashboardTheme.Label(L.T("Browser traffic"), 10, true), 0, 0);
-        browserResult.MaximumSize = new(555, 0);
-        evidence.Controls.Add(browserResult, 0, 1);
-        var explanation = DashboardTheme.Label(L.T("Open Gemini in your browser to see the last route the engine observed."),
-            9, color: DashboardTheme.Muted);
-        explanation.MaximumSize = new(555, 0);
-        evidence.Controls.Add(explanation, 0, 2);
-        var limit = DashboardTheme.Label(L.T("These checks are signed out. A response alone cannot confirm account access."),
-            9, color: DashboardTheme.Muted);
-        limit.MaximumSize = new(555, 0);
-        evidence.Controls.Add(limit, 0, 3);
-        page.Controls.Add(evidence, 0, 3);
-        return page;
-    }
-
-    private static DashboardCard BuildResultPanel(string name, string route, Label result, Label detail)
-    {
-        var panel = new DashboardCard(1, 4) { Margin = Padding.Empty };
-        panel.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (var i = 0; i < 3; i++)
-            panel.RowStyles.Add(new(SizeType.AutoSize));
-        panel.RowStyles.Add(new(SizeType.Percent, 100));
-        panel.Controls.Add(DashboardTheme.Label(L.T(name), 12, true), 0, 0);
-        panel.Controls.Add(DashboardTheme.Label(L.T(route), 9, color: DashboardTheme.Muted), 0, 1);
-        result.Font = new("Consolas", 23, FontStyle.Bold);
-        result.Margin = new(0, 11, 0, 1);
-        panel.Controls.Add(result, 0, 2);
-        detail.MaximumSize = new(290, 0);
-        detail.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        panel.Controls.Add(detail, 0, 3);
-        return panel;
-    }
-
     private static TableLayoutPanel PageHeader(string name, Control? accessory = null)
     {
         var heading = Pair();
         heading.Margin = new(0, 0, 0, 14);
-        var label = DashboardTheme.Label(L.T(name), 25, true);
+        var label = DashboardTheme.Label(L.T(name), 23, true);
         label.Margin = Padding.Empty;
         heading.Controls.Add(label, 0, 0);
         if (accessory is not null)
@@ -382,14 +338,14 @@ internal sealed partial class MainWindow
 
     private void SelectTab(int index)
     {
+        if (index is < 0 or > 2)
+            return;
         activeTab = index;
         overviewPage.Visible = index == 0;
         routingPage.Visible = index == 1;
-        diagnosticsPage.Visible = index == 2;
-        subscriptionsPage.Visible = index == 3;
+        subscriptionsPage.Visible = index == 2;
         overviewTabButton.Invalidate();
         routingTabButton.Invalidate();
-        diagnosticsTabButton.Invalidate();
         subscriptionsTabButton.Invalidate();
         RefreshControls();
     }

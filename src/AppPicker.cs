@@ -11,6 +11,8 @@ internal sealed class AppPicker : Form
         HideSelection = false, AccessibleName = L.T("Installed apps and games")
     };
     private readonly Label status = new() { AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly CheckBox selectedOnly = new() { Text = L.T("Selected only"), AutoSize = true };
+    private readonly Button clearSelection = new() { Text = L.T("Clear selection"), AutoSize = true };
     private readonly Dictionary<string, AppTarget> selected;
     private readonly Func<Task<AppTarget[]>> discover;
     private AppTarget[] catalog = [];
@@ -24,16 +26,17 @@ internal sealed class AppPicker : Form
         this.discover = discover ?? AppCatalog.DiscoverAsync;
         selected = initial.ToDictionary(app => app.Pattern, StringComparer.OrdinalIgnoreCase);
         Text = L.T("Apps");
-        ClientSize = new Size(680, 500);
-        MinimumSize = new Size(560, 360);
+        ClientSize = new Size(720, 560);
+        MinimumSize = new Size(620, 440);
         Font = new Font("Segoe UI", 10);
         DashboardTheme.StyleWindow(this);
         L.Apply(this);
         list.RightToLeftLayout = L.Persian;
-        DashboardTheme.StyleInput(search);
         DashboardTheme.StyleInput(list);
+        list.BorderStyle = BorderStyle.None;
+        DashboardTheme.StyleCheckBox(selectedOnly);
+        DashboardTheme.StyleButton(clearSelection, subtle: true);
         status.ForeColor = DashboardTheme.Muted;
-        search.Margin = new Padding(0, 6, 0, 10);
         list.Margin = new Padding(0, 0, 0, 7);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = MinimizeBox = false;
@@ -75,6 +78,8 @@ internal sealed class AppPicker : Form
         buttons.Controls.Add(browseGroup, 0, 0);
         buttons.Controls.Add(confirmGroup, 1, 0);
 
+        var filters = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new(0, 0, 0, 6) };
+        filters.Controls.AddRange([selectedOnly, clearSelection]);
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(18) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -84,8 +89,8 @@ internal sealed class AppPicker : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(DashboardTheme.Label(L.T("Apps and games"), 17, true), 0, 0);
-        layout.Controls.Add(DashboardTheme.Label(L.T("Search"), 9, color: DashboardTheme.Muted), 0, 1);
-        layout.Controls.Add(search, 0, 2);
+        layout.Controls.Add(DashboardTheme.InputFrame(search), 0, 1);
+        layout.Controls.Add(filters, 0, 2);
         layout.Controls.Add(list, 0, 3);
         layout.Controls.Add(status, 0, 4);
         layout.Controls.Add(buttons, 0, 5);
@@ -103,6 +108,14 @@ internal sealed class AppPicker : Form
             else
                 selected.Remove(app.Pattern);
             UpdateStatus();
+            if (selectedOnly.Checked && IsHandleCreated)
+                BeginInvoke(() => { if (!IsDisposed) RebuildList(); });
+        };
+        selectedOnly.CheckedChanged += (_, _) => RebuildList();
+        clearSelection.Click += (_, _) =>
+        {
+            selected.Clear();
+            RebuildList();
         };
         search.TextChanged += (_, _) => RebuildList();
         Shown += async (_, _) =>
@@ -161,7 +174,8 @@ internal sealed class AppPicker : Form
     }
 
     private void ResizeColumns() =>
-        list.Columns[0].Width = Math.Max(100, list.ClientSize.Width - list.Columns[1].Width - 3);
+        list.Columns[0].Width = Math.Max(100,
+            list.ClientSize.Width - list.Columns[1].Width - SystemInformation.VerticalScrollBarWidth - 4);
 
     private async Task LoadAppsAsync()
     {
@@ -190,7 +204,9 @@ internal sealed class AppPicker : Form
         try
         {
             list.Items.Clear();
-            foreach (var app in (loaded ? catalog : selected.Values.AsEnumerable()).Where(app => app.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+            foreach (var app in (loaded ? catalog : selected.Values.AsEnumerable())
+                .Where(app => !selectedOnly.Checked || selected.ContainsKey(app.Pattern))
+                .Where(app => app.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase)
                 || app.Kind.Contains(term, StringComparison.CurrentCultureIgnoreCase)
                 || L.T(app.Kind).Contains(term, StringComparison.CurrentCultureIgnoreCase)))
             {
@@ -210,6 +226,7 @@ internal sealed class AppPicker : Form
 
     private void UpdateStatus()
     {
+        clearSelection.Enabled = selected.Count > 0;
         status.Text = loaded ? L.F("{0} selected · {1} shown", L.Number(selected.Count), L.Number(list.Items.Count))
             : L.T("Finding installed apps and games…");
     }

@@ -6,25 +6,25 @@ namespace LinkTunnel;
 internal static class DashboardTheme
 {
     public const string AppName = "Hummingbird";
-    public static readonly Color Background = Color.FromArgb(26, 23, 39);
-    public static readonly Color Rail = Color.FromArgb(34, 29, 51);
-    public static readonly Color Surface = Color.FromArgb(40, 35, 57);
-    public static readonly Color Inset = Color.FromArgb(32, 28, 48);
-    public static readonly Color Input = Color.FromArgb(32, 28, 47);
-    public static readonly Color Ink = Color.FromArgb(246, 239, 251);
-    public static readonly Color Muted = Color.FromArgb(189, 177, 203);
-    public static readonly Color Border = Color.FromArgb(72, 59, 91);
-    public static readonly Color Divider = Color.FromArgb(56, 49, 73);
-    public static readonly Color Action = Color.FromArgb(211, 186, 255);
-    public static readonly Color ActionHover = Color.FromArgb(229, 207, 255);
-    public static readonly Color Active = Color.FromArgb(174, 235, 206);
-    public static readonly Color ActiveBackground = Color.FromArgb(41, 64, 59);
-    public static readonly Color Night = Color.FromArgb(35, 29, 52);
+    public static readonly Color Background = Color.FromArgb(13, 23, 39);
+    public static readonly Color Rail = Color.FromArgb(17, 30, 48);
+    public static readonly Color Surface = Color.FromArgb(23, 38, 58);
+    public static readonly Color Inset = Color.FromArgb(18, 33, 52);
+    public static readonly Color Input = Color.FromArgb(16, 29, 47);
+    public static readonly Color Ink = Color.FromArgb(238, 246, 252);
+    public static readonly Color Muted = Color.FromArgb(167, 187, 204);
+    public static readonly Color Border = Color.FromArgb(49, 71, 94);
+    public static readonly Color Divider = Color.FromArgb(40, 59, 79);
+    public static readonly Color Action = Color.FromArgb(120, 221, 213);
+    public static readonly Color ActionHover = Color.FromArgb(159, 239, 229);
+    public static readonly Color Active = Color.FromArgb(132, 232, 198);
+    public static readonly Color ActiveBackground = Color.FromArgb(26, 65, 66);
+    public static readonly Color Night = Color.FromArgb(19, 34, 53);
     public static readonly Color Error = Color.FromArgb(255, 157, 165);
     public static readonly Color ErrorBackground = Color.FromArgb(62, 28, 38);
     public static readonly Color Warning = Color.FromArgb(247, 202, 118);
     public static readonly Color WarningBackground = Color.FromArgb(56, 46, 26);
-    private static readonly Color Hover = Color.FromArgb(59, 48, 78);
+    private static readonly Color Hover = Color.FromArgb(39, 62, 82);
 
     public static Color ResolveParentBackground(Control control)
     {
@@ -47,6 +47,8 @@ internal static class DashboardTheme
 
     public static void StyleButton(Button button, bool primary = false, bool subtle = false)
     {
+        var hoverTransition = new UiTransition(button);
+        var pressed = false;
         button.AutoSize = true;
         button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         button.UseVisualStyleBackColor = false;
@@ -60,8 +62,11 @@ internal static class DashboardTheme
             button.Invalidate();
         }
         button.EnabledChanged += (_, _) => UpdateColor();
-        button.MouseEnter += (_, _) => button.Invalidate();
-        button.MouseLeave += (_, _) => button.Invalidate();
+        button.MouseEnter += (_, _) => hoverTransition.SetTarget(button.Enabled ? 1 : 0);
+        button.MouseLeave += (_, _) => { hoverTransition.SetTarget(0); pressed = false; };
+        button.MouseDown += (_, e) => { pressed = e.Button == MouseButtons.Left; button.Invalidate(); };
+        button.MouseUp += (_, _) => { pressed = false; button.Invalidate(); };
+        button.EnabledChanged += (_, _) => { if (!button.Enabled) hoverTransition.SetTarget(0); };
         button.GotFocus += (_, _) => button.Invalidate();
         button.LostFocus += (_, _) => button.Invalidate();
         UpdateColor();
@@ -72,20 +77,22 @@ internal static class DashboardTheme
         {
             using var clear = new SolidBrush(ResolveParentBackground(button));
             e.Graphics.FillRectangle(clear, button.ClientRectangle);
-            var hover = button.Enabled && button.ClientRectangle.Contains(button.PointToClient(Cursor.Position));
+            var hover = button.Enabled ? hoverTransition.Value : 0;
             var background = primary && button.Enabled
-                ? (hover ? ActionHover : Action)
+                ? Mix(Action, ActionHover, hover)
                 : subtle
-                    ? (hover ? Hover : Surface)
-                    : (hover ? Hover : Input);
+                    ? Mix(Surface, Hover, hover)
+                    : Mix(Input, Hover, hover);
+            if (pressed && button.Enabled)
+                background = Mix(background, Night, .18f);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var rect = new RectangleF(.5f, .5f, Math.Max(1, button.Width - 1.5f), Math.Max(1, button.Height - 1.5f));
-            using var shape = Rounded(rect, 4);
+            using var shape = Rounded(rect, 7);
             using var fill = new SolidBrush(background);
             e.Graphics.FillPath(fill, shape);
             if (!primary || !button.Enabled || button.Focused)
             {
-                var borderColor = button.Focused ? Active : (subtle ? (hover ? Border : Color.Transparent) : Border);
+                var borderColor = button.Focused ? Active : (subtle ? (hover > 0 ? Border : Color.Transparent) : Border);
                 if (borderColor != Color.Transparent)
                 {
                     using var outline = new Pen(borderColor);
@@ -100,6 +107,7 @@ internal static class DashboardTheme
 
     public static void StyleTabButton(Button button, Func<bool> isActive)
     {
+        var hoverTransition = new UiTransition(button);
         button.AutoSize = true;
         button.UseVisualStyleBackColor = false;
         button.FlatStyle = FlatStyle.Flat;
@@ -109,16 +117,19 @@ internal static class DashboardTheme
         button.MinimumSize = new Size(0, 39);
         button.Margin = new Padding(0, 0, 0, 4);
         button.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        button.MouseEnter += (_, _) => button.Invalidate();
-        button.MouseLeave += (_, _) => button.Invalidate();
+        button.MouseEnter += (_, _) => hoverTransition.SetTarget(button.Enabled ? 1 : 0);
+        button.MouseLeave += (_, _) => hoverTransition.SetTarget(0);
         button.GotFocus += (_, _) => button.Invalidate();
         button.LostFocus += (_, _) => button.Invalidate();
         button.Paint += (_, e) =>
         {
             var active = isActive();
-            var hover = button.Enabled && button.ClientRectangle.Contains(button.PointToClient(Cursor.Position));
-            using var fill = new SolidBrush(active ? Hover : hover ? Input : Rail);
-            e.Graphics.FillRectangle(fill, button.ClientRectangle);
+            var hover = button.Enabled ? hoverTransition.Value : 0;
+            e.Graphics.Clear(ResolveParentBackground(button));
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var shape = Rounded(new RectangleF(1, 1, Math.Max(1, button.Width - 2), Math.Max(1, button.Height - 2)), 8);
+            using var fill = new SolidBrush(active ? Hover : Mix(Rail, Input, hover));
+            e.Graphics.FillPath(fill, shape);
             if (active)
             {
                 var markWidth = Math.Max(2, button.DeviceDpi * 3 / 96);
@@ -127,11 +138,19 @@ internal static class DashboardTheme
                 e.Graphics.FillRectangle(mark, x, 0, markWidth, button.Height);
             }
             if (button.Focused)
-                ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(button.ClientRectangle, -4, -4), Action, Rail);
+            {
+                using var outline = new Pen(Action);
+                e.Graphics.DrawPath(outline, shape);
+            }
             TextRenderer.DrawText(e.Graphics, button.Text, button.Font, Rectangle.Inflate(button.ClientRectangle, -12, 0),
-                active ? Action : hover ? Ink : Muted, L.Leading | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                active ? Action : Mix(Muted, Ink, hover), L.Leading | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         };
     }
+
+    public static Color Mix(Color start, Color end, float amount) => Color.FromArgb(
+        (int)(start.R + (end.R - start.R) * amount),
+        (int)(start.G + (end.G - start.G) * amount),
+        (int)(start.B + (end.B - start.B) * amount));
 
     public static GraphicsPath Rounded(RectangleF bounds, float radius)
     {
@@ -179,12 +198,41 @@ internal static class DashboardTheme
         control.HandleCreated += (_, _) => SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
     }
 
+    public static Control InputFrame(TextBox input)
+    {
+        StyleInput(input);
+        input.BorderStyle = BorderStyle.None;
+        input.Dock = input.Multiline ? DockStyle.Fill : DockStyle.Top;
+        var frame = new Panel
+        {
+            Dock = DockStyle.Fill, Height = 36, Padding = new(10, 8, 10, 7),
+            Margin = new(0, 3, 0, 8), BackColor = Input
+        };
+        frame.Controls.Add(input);
+        frame.Paint += (_, e) =>
+        {
+            using var border = new Pen(input.Focused ? Action : Border);
+            e.Graphics.DrawRectangle(border, 0, 0, frame.Width - 1, frame.Height - 1);
+        };
+        input.Enter += (_, _) => frame.Invalidate();
+        input.Leave += (_, _) => frame.Invalidate();
+        return frame;
+    }
+
     public static void StyleDropdown(ComboBox box)
     {
         StyleInput(box);
         box.FlatStyle = FlatStyle.Flat;
         box.DrawMode = DrawMode.OwnerDrawFixed;
         box.ItemHeight = 22;
+        box.MaxDropDownItems = 12;
+        box.DropDown += (_, _) =>
+        {
+            var widest = box.Items.Cast<object>().Select(item =>
+                TextRenderer.MeasureText(box.GetItemText(item), box.Font).Width).DefaultIfEmpty(0).Max();
+            box.DropDownWidth = Math.Min(Screen.FromControl(box).WorkingArea.Width,
+                Math.Max(box.Width, widest + SystemInformation.VerticalScrollBarWidth + 24));
+        };
         box.DrawItem += (_, e) =>
         {
             bool selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
@@ -196,6 +244,31 @@ internal static class DashboardTheme
             TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, bounds,
                 box.Enabled ? Ink : Muted, L.Leading | TextFormatFlags.VerticalCenter
                     | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+    }
+
+    public static void StyleList(ListBox list)
+    {
+        StyleInput(list);
+        list.BorderStyle = BorderStyle.None;
+        list.DrawMode = DrawMode.OwnerDrawFixed;
+        list.ItemHeight = (int)(34 * list.DeviceDpi / 96f);
+        list.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0 || e.Index >= list.Items.Count)
+                return;
+            var selected = (e.State & DrawItemState.Selected) != 0;
+            using var background = new SolidBrush(selected ? Hover : Input);
+            e.Graphics.FillRectangle(background, e.Bounds);
+            var bounds = Rectangle.Inflate(e.Bounds, -10, 0);
+            TextRenderer.DrawText(e.Graphics, list.GetItemText(list.Items[e.Index]), list.Font, bounds,
+                selected ? Action : Ink, L.Leading | TextFormatFlags.VerticalCenter
+                    | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if ((e.State & DrawItemState.Focus) != 0)
+            {
+                using var outline = new Pen(Action);
+                e.Graphics.DrawRectangle(outline, Rectangle.Inflate(e.Bounds, -1, -1));
+            }
         };
     }
 
@@ -261,8 +334,12 @@ internal static class DashboardTheme
 
 internal sealed class ToggleSwitch : CheckBox
 {
+    private readonly UiTransition transition;
+
     public ToggleSwitch()
     {
+        transition = new UiTransition(this);
+        CheckedChanged += (_, _) => transition.SetTarget(Checked ? 1 : 0);
         AutoSize = false;
         Size = new Size(42, 24);
         MinimumSize = new Size(42, 24);
@@ -283,9 +360,9 @@ internal sealed class ToggleSwitch : CheckBox
         var y = (Height - trackH) / 2f;
         var trackRect = new RectangleF(x, y, trackW, trackH);
         using var trackPath = DashboardTheme.Rounded(trackRect, trackH / 2f);
-        var trackColor = Checked
-            ? (Enabled ? DashboardTheme.Action : DashboardTheme.ActiveBackground)
-            : DashboardTheme.Input;
+        var progress = transition.Value;
+        var trackColor = DashboardTheme.Mix(DashboardTheme.Input,
+            Enabled ? DashboardTheme.Action : DashboardTheme.ActiveBackground, progress);
         using var trackFill = new SolidBrush(trackColor);
         e.Graphics.FillPath(trackFill, trackPath);
         var borderColor = Focused ? DashboardTheme.Active : (Checked ? DashboardTheme.ActionHover : DashboardTheme.Border);
@@ -294,8 +371,8 @@ internal sealed class ToggleSwitch : CheckBox
         var pad = 2.5f * scale;
         var knobSize = trackH - pad * 2f;
         var rtl = RightToLeft == RightToLeft.Yes;
-        var onRight = rtl ? !Checked : Checked;
-        var knobX = onRight ? (x + trackW - pad - knobSize) : (x + pad);
+        var location = rtl ? 1 - progress : progress;
+        var knobX = x + pad + location * (trackW - pad * 2 - knobSize);
         var knobRect = new RectangleF(knobX, y + pad, knobSize, knobSize);
         var knobColor = Enabled ? (Checked ? DashboardTheme.Active : DashboardTheme.Muted) : DashboardTheme.Border;
         using var knobFill = new SolidBrush(knobColor);
@@ -321,12 +398,14 @@ internal sealed class StatusPill : Control
 
     public void SetState(string text, Color accent, Color background, Color? border = null)
     {
+        var nextBorder = border ?? DashboardTheme.Border;
+        if (Text == text && dotColor == accent && pillBack == background && pillBorder == nextBorder)
+            return;
         Text = text;
         dotColor = accent;
         textColor = accent;
         pillBack = background;
-        pillBorder = border ?? Color.FromArgb(43, 57, 80);
-        UpdatePreferredWidth();
+        pillBorder = nextBorder;
         Invalidate();
     }
 
@@ -340,6 +419,13 @@ internal sealed class StatusPill : Control
     protected override void OnTextChanged(EventArgs e)
     {
         base.OnTextChanged(e);
+        UpdatePreferredWidth();
+        Invalidate();
+    }
+
+    protected override void OnFontChanged(EventArgs e)
+    {
+        base.OnFontChanged(e);
         UpdatePreferredWidth();
         Invalidate();
     }
@@ -432,7 +518,7 @@ internal sealed class DashboardCard : TableLayoutPanel
         if (Width < 2 || Height < 2)
             return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var shape = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 5);
+        using var shape = DashboardTheme.Rounded(new RectangleF(.5f, .5f, Width - 1, Height - 1), 10);
         using var brush = new SolidBrush(DashboardTheme.Surface);
         using var border = new Pen(DashboardTheme.Border);
         e.Graphics.FillPath(brush, shape);

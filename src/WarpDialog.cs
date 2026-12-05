@@ -17,6 +17,7 @@ internal sealed class WarpDialog : Form
     private readonly Func<Action<string>, CancellationToken, Task<WarpProfile?>>? refreshWarpIp;
     private readonly string[]? preservedCustomDomains;
     private CancellationTokenSource? operation;
+    private bool closeAfterCancellation;
     public WarpProfile? Profile { get; private set; }
     public bool Removed { get; private set; }
     public bool SavedDirectly { get; private set; }
@@ -100,7 +101,18 @@ internal sealed class WarpDialog : Form
             DialogResult = DialogResult.OK;
         };
         save.Click += (_, _) => Save();
-        FormClosing += (_, _) => operation?.Cancel();
+        FormClosing += (_, e) =>
+        {
+            if (operation is not { } current)
+                return;
+            if (e.CloseReason is CloseReason.UserClosing or CloseReason.None)
+            {
+                e.Cancel = true;
+                closeAfterCancellation = true;
+                status.Text = L.T("Cancelling…");
+            }
+            current.Cancel();
+        };
     }
 
     private void UpdateState()
@@ -124,13 +136,15 @@ internal sealed class WarpDialog : Form
             : L.T("Replace the current WARP profile with a newly registered Cloudflare WARP device? This agrees to Cloudflare's Terms of Service. Continue?");
         if (L.Message(this, prompt, L.T("Register WARP"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
-        operation = new CancellationTokenSource();
+        using var request = new CancellationTokenSource();
+        operation = request;
         status.ForeColor = DashboardTheme.Muted;
         status.Text = L.T("Registering WARP through your VPN…");
         UpdateState();
         try
         {
-            var registered = await registerWarp(operation.Token);
+            var registered = await registerWarp(request.Token);
+            request.Token.ThrowIfCancellationRequested();
             if (preservedCustomDomains is { Length: > 0 })
                 registered = registered with { CustomDomains = preservedCustomDomains };
             Profile = registered;
@@ -149,9 +163,7 @@ internal sealed class WarpDialog : Form
         }
         finally
         {
-            operation.Dispose();
-            operation = null;
-            UpdateState();
+            CompleteOperation();
         }
     }
 
@@ -159,7 +171,8 @@ internal sealed class WarpDialog : Form
     {
         if (refreshWarpIp is null)
             return;
-        operation = new CancellationTokenSource();
+        using var request = new CancellationTokenSource();
+        operation = request;
         status.ForeColor = DashboardTheme.Muted;
         status.Text = L.T("Checking WARP exit IP…");
         UpdateState();
@@ -169,10 +182,11 @@ internal sealed class WarpDialog : Form
             {
                 if (!IsDisposed && IsHandleCreated)
                 {
-                    try { BeginInvoke(() => { if (!IsDisposed) status.Text = message; }); }
+                    try { BeginInvoke(() => { if (!IsDisposed && operation == request && !request.IsCancellationRequested) status.Text = message; }); }
                     catch (InvalidOperationException) { }
                 }
-            }, operation.Token);
+            }, request.Token);
+            request.Token.ThrowIfCancellationRequested();
             if (updated is not null)
             {
                 Profile = updated;
@@ -197,10 +211,19 @@ internal sealed class WarpDialog : Form
         }
         finally
         {
-            operation.Dispose();
-            operation = null;
-            UpdateState();
+            CompleteOperation();
         }
+    }
+
+    private void CompleteOperation()
+    {
+        operation = null;
+        if (IsDisposed)
+            return;
+        if (closeAfterCancellation)
+            DialogResult = DialogResult.Cancel;
+        else
+            UpdateState();
     }
 
     private void Save()

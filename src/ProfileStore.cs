@@ -5,7 +5,7 @@ namespace LinkTunnel;
 
 internal sealed record SavedProfile(Guid Id, string Name, string Link, SplitMode Mode = SplitMode.All,
     AppTarget[]? SelectedApps = null, bool LowLatency = false, bool WarpEnabled = false, WarpProfile? Warp = null,
-    bool GeminiIpv6Only = true, Guid? SubscriptionId = null);
+    bool GeminiIpv6Only = true, Guid? SubscriptionId = null, ProtonProfile? Proton = null, bool ProtonEnabled = false);
 
 internal sealed record SavedProfiles(SavedProfile[] Profiles, Guid? SelectedId, SavedSubscription[]? Subscriptions = null)
 {
@@ -36,9 +36,9 @@ internal sealed class ProfileStore(string filePath)
                 || !Enum.IsDefined(profile.Mode) || profile.SelectedApps?.Any(app => app is null
                     || string.IsNullOrWhiteSpace(app.Name) || string.IsNullOrWhiteSpace(app.Pattern)) == true
                 || profile.WarpEnabled && profile.Warp is null
-                || profile.Warp is { } warp && (string.IsNullOrWhiteSpace(warp.PrivateKey)
-                    || string.IsNullOrWhiteSpace(warp.PeerPublicKey) || string.IsNullOrWhiteSpace(warp.Endpoint)
-                    || warp.Addresses is not { Length: > 0 } || warp.AllowedIPs is not { Length: > 0 }))
+                || profile.Warp is { } warp && !warp.HasRequiredFields()
+                || profile.ProtonEnabled && (profile.Proton is null || profile.WarpEnabled)
+                || profile.Proton is { } proton && (!proton.HasRequiredFields() || string.IsNullOrWhiteSpace(proton.DnsServer)))
                 || saved.Profiles.Select(profile => profile.Id).Distinct().Count() != saved.Profiles.Length
                 || saved.Subscriptions is { } sources && (sources.Any(source => source is null || source.Id == Guid.Empty
                     || string.IsNullOrWhiteSpace(source.Name) || !Subscriptions.TryUrl(source.Url, out _))

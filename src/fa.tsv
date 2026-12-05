@@ -213,6 +213,55 @@ Quick controls	کنترل‌های سریع
 WARP (AI & Spotify)	WARP (هوش مصنوعی و اسپاتیفای)
 Low latency	تأخیر کم
 VLESS REALITY mux	مالتی‌پلکس VLESS REALITY
+Unavailable for this profile	برای این پروفایل در دسترس نیست
+AI & Spotify via Proton VPN	هوش مصنوعی و اسپاتیفای از مسیر پروتون
+AI & Spotify via Cloudflare WARP	هوش مصنوعی و اسپاتیفای از مسیر وارپ
+Page reachable · access unverified	صفحه در دسترس است · دسترسی حساب تأیید نشده
+{0} seconds ago	{0} ثانیه پیش
+Download	دانلود
+Upload	آپلود
+WARP · Will register on connect	وارپ · ثبت‌نام هنگام اتصال
+Download a WireGuard configuration from Proton VPN, then import it here.	فایل پیکربندی وایرگارد را از پروتون وی‌پی‌ان دریافت و اینجا وارد کنید.
+Server {0}	سرور {0}
+IPv4 and IPv6 available	IPv4 و IPv6 در دسترس
+IPv4 available	IPv4 در دسترس
+Selected only	فقط موارد انتخاب‌شده
+Clear selection	پاک کردن انتخاب‌ها
+Traffic samples unavailable	نمونه‌های ترافیک در دسترس نیستند
+Allow IPv6 through Proton	اجازهٔ عبور IPv6 از پروتون
+IPv4 and IPv6 enabled	IPv4 و IPv6 فعال‌اند
+IPv4 enabled · IPv6 available	IPv4 فعال است · IPv6 قابل فعال‌سازی است
+Error details	جزئیات خطا
+Retry	تلاش دوباره
+Profile storage unavailable	ذخیره‌سازی پروفایل در دسترس نیست
+Retry to open your saved profiles.	برای باز کردن پروفایل‌های ذخیره‌شده دوباره تلاش کنید.
+Could not read the saved profiles. Check access to Windows profile storage, then retry.	خواندن پروفایل‌های ذخیره‌شده ممکن نبود. دسترسی به محل ذخیره‌سازی پروفایل در ویندوز را بررسی و دوباره تلاش کنید.
+Proton VPN	پروتون وی‌پی‌ان
+Import .conf…	وارد کردن فایل ‎.conf‎…
+Test Proton	آزمایش پروتون
+Import a WireGuard config from your Proton account.	فایل پیکربندی وایرگارد را از حساب پروتون خود وارد کنید.
+Selected for AI sites and Spotify. Requires UDP.	برای سایت‌های هوش مصنوعی و اسپاتیفای انتخاب شده است و به UDP نیاز دارد.
+Proton config saved. Turn it on to use it.	پیکربندی پروتون ذخیره شده است. برای استفاده، آن را روشن کنید.
+Import Proton VPN configuration	وارد کردن پیکربندی پروتون وی‌پی‌ان
+WireGuard configurations (*.conf)|*.conf	پیکربندی‌های وایرگارد (*.conf)|*.conf
+Could not import Proton VPN	وارد کردن پیکربندی پروتون انجام نشد
+Could not read the WireGuard file.	خواندن فایل وایرگارد ممکن نبود.
+Applying Proton VPN…	در حال اعمال تنظیمات پروتون…
+Tunnel active · Proton selected	تونل فعال است · پروتون انتخاب شده
+The WireGuard config is too large.	فایل پیکربندی وایرگارد بیش از حد بزرگ است.
+The WireGuard config must contain one Interface and one Peer section.	فایل وایرگارد باید دقیقاً یک بخش Interface و یک بخش Peer داشته باشد.
+The WireGuard config contains a duplicate setting.	فایل وایرگارد یک تنظیم تکراری دارد.
+The WireGuard config is missing {0}.	تنظیم {0} در فایل وایرگارد وجود ندارد.
+The WireGuard config contains an invalid {0}.	مقدار {0} در فایل وایرگارد معتبر نیست.
+Use a Proton WireGuard config with a full IPv4 route.	از پیکربندی وایرگارد پروتون با مسیر کامل IPv4 استفاده کنید.
+Choose one second hop for this profile.	برای این پروفایل یک سرویس برای مرحلهٔ دوم انتخاب کنید.
+Second hop	مرحلهٔ دوم تونل
+Base tunnel → Proton	تونل اصلی ← پروتون
+WARP or Proton VPN	وارپ یا پروتون وی‌پی‌ان
+Enable a second hop to test this route	برای آزمایش این مسیر، مرحلهٔ دوم تونل را فعال کنید
+Proton exit IP could not be verified. See the route results below.	آی‌پی خروجی پروتون تأیید نشد. نتایج مسیرها را در پایین ببینید.
+The exit IP check returned an invalid response.	بررسی آی‌پی خروجی پاسخ نامعتبری دریافت کرد.
+Exit IP: {0}	آی‌پی خروجی: {0}
 All apps	همهٔ برنامه‌ها
 Configure	تنظیمات
 Latency	تأخیر

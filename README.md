@@ -5,7 +5,7 @@ Hummingbird is a Windows x64 client for VLESS and VMess share links. It includes
 ## Get started
 
 1. Download the **Windows x64 Bundled** ZIP from the latest release and extract it. The ZIP includes sing-box and Xray.
-2. Open **Hummingbird.exe** and accept the Windows administrator prompt. The app uses the Microsoft .NET 8 Desktop Runtime (x64) and needs administrator privileges to start the virtual network adapter.
+2. Open **Hummingbird.exe** and accept the Windows administrator prompt. The bundled build includes the .NET 8 runtime and needs administrator privileges to start the virtual network adapter.
 3. Add your own share link under **Saved profiles**. Select a split mode and apps if needed, then click **Connect**.
 
 Closing the window sends Hummingbird to the tray. Right-click the tray icon and choose **Exit** to disconnect and quit.
@@ -18,7 +18,6 @@ Open **Subscriptions** to import a plain-text or Base64 feed of VLESS and VMess 
 
 ## Profiles and traffic
 
-Open **Diagnostics** and choose **Compare routes** to check Gemini through the base tunnel and the active WARP route. The checks are signed out and report HTTP results, redirects, and connection failures. The browser traffic section shows the last Gemini connection identified by the engine.
 
 On **Routing**, the **Gemini over WARP uses IPv6 only** option is saved per profile. Turn it off to allow both IPv4 and IPv6 through WARP. Changing it while connected with WARP enabled reconnects the tunnel.
 
@@ -30,15 +29,26 @@ In split modes, the Windows resolver uses the tunnel while application connectio
 
 ## WARP for AI sites and Spotify
 
-Hummingbird can chain Cloudflare WARP after the active VLESS/VMess proxy. When enabled, selected AI domains and the Windows Spotify processes use the WARP exit, while other traffic keeps following the profile's normal split-tunnel settings.
+Hummingbird can chain Cloudflare WARP after the active VLESS/VMess proxy. When enabled, selected AI domains and the Windows Spotify processes use the WARP exit for apps covered by the profile's tunnel rules.
 
 In Hummingbird, select a saved profile and connect normally first. While connected, open **WARP setup**, click **Register automatically**, and confirm Cloudflare's terms. Hummingbird runs its bundled wgcf helper through the active VPN connection, saves the WARP profile, and reconnects with the WARP chain enabled. Manual import remains available as a fallback: run `wgcf register --accept-tos`, then `wgcf generate`, and paste `wgcf-profile.conf`.
 
 While WARP is active, **WARP setup** shows the current WARP exit IP and a **Find working WARP IP** button. The button tests Gemini through WARP, reconnects up to five times while rotating Cloudflare WARP ingress addresses, and stops as soon as Gemini responds without Google's `/sorry/` block. The working ingress is saved to the profile. Consumer WARP uses shared exits, so all five can still be blocked.
 
-Gemini stays on WARP but uses IPv6 only: Hummingbird returns no Gemini IPv4 addresses and rejects stale Gemini IPv4 connections. This avoids WARP's frequently flagged shared IPv4 exit, but Google can still block shared WARP IPv6 addresses, so it is a best-effort fix rather than a guarantee.
+When the profile's Gemini IPv6-only option is enabled, Hummingbird requests only IPv6 addresses for Gemini and rejects IPv4 Gemini connections on the WARP route. Google can still block shared WARP IPv6 addresses.
 
 The WARP credentials are stored encrypted with the local profile data. The proxy server must relay the UDP traffic required by WireGuard; if UDP is blocked, the WARP route will not establish even though the normal proxy still works.
+
+## Proton VPN
+
+Download a standard WireGuard `.conf` from **Downloads → WireGuard configuration** in your Proton VPN account. Free accounts can also generate a config. Select a saved profile in Hummingbird, open **Routing**, and choose **Import .conf…** under **Proton VPN**. Hummingbird stores the imported settings encrypted with that profile and reconnects if needed. [Proton WireGuard downloads](https://protonvpn.com/support/wireguard-configurations)
+
+Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites and Spotify through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
+
+On Routing, use the provider selector to inspect WARP or Proton settings. **Allow IPv6 through Proton** is saved per profile and is available when the imported config includes IPv6 addresses and routes. IPv4 is used by default. Changing this setting while Proton is connected reconnects the tunnel.
+
+
+The traffic chart shows separate download and upload rates. Hover over the chart to inspect a sample. Missing traffic updates are displayed as unavailable. Use Ctrl+1 through Ctrl+3 to switch screens, Ctrl+L to open engine logs, and Ctrl+Enter to connect or disconnect.
 
 The dashboard shows separate download and upload rates, and traffic totals for the current session. In Low latency mode, relays that close between samples can leave extra bytes in the estimate. The Google test shows the median of successful probes and the failure count over the last six attempts.
 

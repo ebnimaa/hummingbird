@@ -50,9 +50,9 @@ internal static class L
         return string.Concat(text.Select(c => c is >= '0' and <= '9' ? (char)('۰' + c - '0') : c));
     }
 
-    // Isolate LTR text inside Persian messages so identifiers and punctuation stay in place.
-    public static string Ltr(string value) => Persian ? "\u2066" + value + "\u2069" : value;
-    public static string Isolate(string value) => Persian ? "\u2068" + value + "\u2069" : value;
+    // Direction marks are supported by the Windows text renderer used by labels and dialogs.
+    public static string Ltr(string value) => Persian ? "\u200e" + value + "\u200e" : value;
+    public static string Isolate(string value) => Persian ? "\u200f" + value + "\u200f" : value;
 
     public static void Apply(Form form)
     {

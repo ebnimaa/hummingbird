@@ -28,8 +28,6 @@ internal sealed class ProfileDialog : Form
             Text = existing?.Name ?? ""
         };
         var reveal = new CheckBox { Text = L.T("Show"), AutoSize = true, MinimumSize = new Size(53, 0), Anchor = AnchorStyles.Left };
-        DashboardTheme.StyleInput(link);
-        DashboardTheme.StyleInput(name);
         DashboardTheme.StyleCheckBox(reveal);
         reveal.CheckedChanged += (_, _) => link.UseSystemPasswordChar = !reveal.Checked;
         var error = new Label { AutoSize = true, ForeColor = DashboardTheme.Error, MaximumSize = new Size(505, 0) };
@@ -52,13 +50,14 @@ internal sealed class ProfileDialog : Form
         form.Controls.Add(DashboardTheme.Label(existing is null
             ? L.T("VLESS or VMess share link")
             : L.T("Replacement link (leave blank to keep current)")), 0, 1);
-        form.Controls.Add(link, 0, 2);
+        form.Controls.Add(DashboardTheme.InputFrame(link), 0, 2);
         form.Controls.Add(reveal, 1, 2);
         var nameLabel = DashboardTheme.Label(L.T("Name (optional)"));
         nameLabel.Margin = new Padding(0, 8, 0, 2);
         form.Controls.Add(nameLabel, 0, 3);
-        form.Controls.Add(name, 0, 4);
-        form.SetColumnSpan(name, 2);
+        var nameFrame = DashboardTheme.InputFrame(name);
+        form.Controls.Add(nameFrame, 0, 4);
+        form.SetColumnSpan(nameFrame, 2);
         form.Controls.Add(error, 0, 5);
         form.SetColumnSpan(error, 2);
         form.Controls.Add(actions, 0, 6);

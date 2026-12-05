@@ -31,7 +31,7 @@ internal sealed partial class MainWindow
         sources.RowStyles.Add(new(SizeType.AutoSize));
         sources.RowStyles.Add(new(SizeType.AutoSize));
         sources.Controls.Add(DashboardTheme.Label(L.T("Saved subscriptions"), 12, true), 0, 0);
-        DashboardTheme.StyleInput(subscriptionList);
+        DashboardTheme.StyleList(subscriptionList);
         subscriptionList.AccessibleName = L.T("Saved subscriptions");
         subscriptionList.BorderStyle = BorderStyle.None;
         subscriptionList.Margin = new(0, 8, 0, 5);
@@ -66,16 +66,14 @@ internal sealed partial class MainWindow
         void styleField(TextBox input, string label, int row)
         {
             form.Controls.Add(DashboardTheme.Label(L.T(label), 9, true), 0, row);
-            DashboardTheme.StyleInput(input);
             input.AccessibleName = L.T(label);
-            input.Margin = new(0, 3, 0, 8);
-            form.Controls.Add(input, 0, row + 1);
+            form.Controls.Add(DashboardTheme.InputFrame(input), 0, row + 1);
         }
     }
 
     private void WireSubscriptions()
     {
-        subscriptionsTabButton.Click += (_, _) => SelectTab(3);
+        subscriptionsTabButton.Click += (_, _) => SelectTab(2);
         subscriptionList.SelectedIndexChanged += (_, _) => RefreshSubscriptionControls();
         subscriptionUrl.TextChanged += (_, _) => RefreshSubscriptionControls();
         addSubscription.Click += async (_, _) => await ImportSubscriptionAsync(add: true);
@@ -96,7 +94,7 @@ internal sealed partial class MainWindow
     {
         var selected = subscriptionList.SelectedItem as SavedSubscription;
         var request = subscriptionRequest;
-        var ready = profilesAvailable && !exitRequested && !busy && !dialogOpen && warpOperation is null && request is null;
+        var ready = profilesAvailable && ReadyForChanges;
         addSubscription.Enabled = ready && subscriptionUrl.Text.Trim().Length > 0;
         refreshSubscription.Text = L.T(request is null ? "Refresh" : "Cancel");
         refreshSubscription.Enabled = request is not null ? !request.IsCancellationRequested : ready && selected is not null;
@@ -117,6 +115,8 @@ internal sealed partial class MainWindow
             RefreshSubscriptionControls();
             return;
         }
+        if (!profilesAvailable || !ReadyForChanges)
+            return;
         SavedSubscription source;
         if (add)
         {
@@ -141,7 +141,7 @@ internal sealed partial class MainWindow
         using var request = new CancellationTokenSource();
         subscriptionRequest = request;
         subscriptionStatus.Text = L.T("Downloading subscription…");
-        RefreshSubscriptionControls();
+        RefreshControls();
         try
         {
             var result = await Subscriptions.FetchAsync(new Uri(source.Url), request.Token);
@@ -183,15 +183,17 @@ internal sealed partial class MainWindow
         {
             subscriptionRequest = null;
             if (!IsDisposed)
-                RefreshSubscriptionControls();
+                RefreshControls();
         }
     }
 
     private void RemoveSelectedSubscription()
     {
-        if (subscriptionList.SelectedItem is not SavedSubscription source || IsUsingSubscription(source)
+        if (!ReadyForChanges || subscriptionList.SelectedItem is not SavedSubscription source || IsUsingSubscription(source)
             || L.Message(this, L.T("Remove this subscription and its imported profiles?"), L.T("Subscriptions"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
+        if (!ReadyForChanges || IsUsingSubscription(source))
             return;
         var remaining = savedProfiles.Profiles.Where(profile => profile.SubscriptionId != source.Id).ToArray();
         var selected = remaining.Any(profile => profile.Id == savedProfiles.SelectedId) ? savedProfiles.SelectedId : remaining.FirstOrDefault()?.Id;
