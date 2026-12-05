@@ -20,6 +20,12 @@ internal sealed record WarpProfile : WireGuardProfile
         "cursor.com", "cursor.sh", "labs.google"
     ];
 
+    public static readonly string[] SecondHopSupportDomains =
+    [
+        "google.com", "googleapis.com", "googleusercontent.com", "gstatic.com", "googlehosted.com",
+        "cloudflare.com", "challenges.cloudflare.com", "cloudflareinsights.com", "cf-assets.com"
+    ];
+
     public static readonly string[] SpotifyDomains =
     [
         "spotify.com", "scdn.co", "spotifycdn.com", "spotify.link"
@@ -40,7 +46,7 @@ internal sealed record WarpProfile : WireGuardProfile
     public string[]? CustomDomains { get; init; }
 
     public string[] GetRoutedDomains() =>
-        AiDomains.Concat(SpotifyDomains)
+        AiDomains.Concat(SecondHopSupportDomains).Concat(SpotifyDomains)
             .Concat(CustomDomains ?? [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();

@@ -184,8 +184,8 @@ internal sealed class Tunnel : IWarpTunnelSession, IRouteDiagnostics
         var exitResolver = exit + "-remote";
         var exitProbe = exit + "-probe";
         var exitDomains = warp?.GetRoutedDomains() ?? (proton is not null
-            ? [.. WarpProfile.AiDomains, .. WarpProfile.SpotifyDomains,
-                "accounts.google.com", "www.google.com", "gstatic.com", "googleapis.com", "googleusercontent.com"]
+            ? WarpProfile.AiDomains.Concat(WarpProfile.SecondHopSupportDomains)
+                .Concat(WarpProfile.SpotifyDomains).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             : null);
         var protonIpv4Only = proton is not null && (!proton.Ipv6Enabled || !proton.HasIpv6());
         var protonStrategy = protonIpv4Only ? "ipv4_only" : "prefer_ipv4";

@@ -37,13 +37,13 @@ While WARP is active, **WARP setup** shows the current WARP exit IP and a **Find
 
 When the profile's Gemini IPv6-only option is enabled, Hummingbird requests only IPv6 addresses for Gemini and rejects IPv4 Gemini connections on the WARP route. Google can still block shared WARP IPv6 addresses.
 
-The WARP credentials are stored encrypted with the local profile data. The proxy server must relay the UDP traffic required by WireGuard; if UDP is blocked, the WARP route will not establish even though the normal proxy still works.
+Google's shared authentication and asset services, plus Cloudflare challenge services, follow the same WARP route as the configured AI sites. The WARP credentials are stored encrypted with the local profile data. The proxy server must relay the UDP traffic required by WireGuard; if UDP is blocked, the WARP route will not establish even though the normal proxy still works.
 
 ## Proton VPN
 
 Download a standard WireGuard `.conf` from **Downloads → WireGuard configuration** in your Proton VPN account. Free accounts can also generate a config. Select a saved profile in Hummingbird, open **Routing**, and choose **Import .conf…** under **Proton VPN**. Hummingbird stores the imported settings encrypted with that profile and reconnects if needed. [Proton WireGuard downloads](https://protonvpn.com/support/wireguard-configurations)
 
-Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites and Spotify through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
+Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites and Spotify, including Google's shared authentication and asset services and Cloudflare challenge services, through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
 
 On Routing, use the provider selector to inspect WARP or Proton settings. **Allow IPv6 through Proton** is saved per profile and is available when the imported config includes IPv6 addresses and routes. IPv4 is used by default. Changing this setting while Proton is connected reconnects the tunnel.
 
