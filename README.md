@@ -41,11 +41,19 @@ Google's shared authentication and asset services, plus Cloudflare challenge ser
 
 ## Proton VPN
 
-Download a standard WireGuard `.conf` from **Downloads → WireGuard configuration** in your Proton VPN account. Free accounts can also generate a config. Select a saved profile in Hummingbird, open **Routing**, and choose **Import .conf…** under **Proton VPN**. Hummingbird stores the imported settings encrypted with that profile and reconnects if needed. [Proton WireGuard downloads](https://protonvpn.com/support/wireguard-configurations)
+1. Sign in to your Proton VPN account and open [Downloads → WireGuard configuration](https://account.protonvpn.com/downloads).
+2. Create a WireGuard configuration for a server or country supported by the services you want to use, then download the `.conf` file. Free Proton accounts can also create WireGuard configurations.
+3. In Hummingbird, select the VLESS or VMess profile you want to chain with Proton and open **Routing**.
+4. Choose **Proton VPN**, click **Import .conf…**, and select the downloaded file.
+5. Leave the **Proton VPN** toggle enabled, then click **Connect**. If Hummingbird is already connected, it reconnects automatically after the import.
+
+To change the exit location, download another WireGuard configuration and import it over the saved one. To use WARP instead, disable Proton or enable Cloudflare WARP; each profile can use only one second-hop provider at a time.
 
 Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites and Spotify, including Google's shared authentication and asset services and Cloudflare challenge services, through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
 
-On Routing, use the provider selector to inspect WARP or Proton settings. **Allow IPv6 through Proton** is saved per profile and is available when the imported config includes IPv6 addresses and routes. IPv4 is used by default. Changing this setting while Proton is connected reconnects the tunnel.
+On **Routing**, use the provider selector to inspect WARP or Proton settings. **Allow IPv6 through Proton** is saved per profile and is available when the imported config includes IPv6 addresses and routes. IPv4 is used by default. Changing this setting while Proton is connected reconnects the tunnel.
+
+If Proton does not open sites, first confirm that the selected VLESS or VMess profile works without Proton. The base proxy must relay UDP for Proton's WireGuard tunnel. A handshake or timeout message in **App menu → Engine logs** usually means the base proxy or network is blocking UDP. Gemini error 1060 means the selected Proton exit is in a region Gemini does not support; import a configuration for another region and reconnect.
 
 
 The traffic chart shows separate download and upload rates. Hover over the chart to inspect a sample. Missing traffic updates are displayed as unavailable. Use Ctrl+1 through Ctrl+3 to switch screens, Ctrl+L to open engine logs, and Ctrl+Enter to connect or disconnect.
