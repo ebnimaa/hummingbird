@@ -48,7 +48,8 @@ public sealed class GeminiRoutingTests
             .SelectMany(rule => rule.GetProperty("domain_suffix").EnumerateArray().Select(item => item.GetString()!))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var required in new[] { "gemini.google.com", "google.com", "googleapis.com",
-                     "googleusercontent.com", "gstatic.com", "challenges.cloudflare.com" })
+                     "googleusercontent.com", "gstatic.com", "challenges.cloudflare.com",
+                     "antigravity.google", "antigravity.google.com", "flow.google.com" })
         {
             Assert.Contains(required, domains);
         }

@@ -31,7 +31,7 @@ In split modes, the Windows resolver uses the tunnel while application connectio
 
 ## WARP for AI sites and Spotify
 
-Hummingbird can chain Cloudflare WARP after the active VLESS/VMess proxy. When enabled, selected AI domains and the Windows Spotify processes use the WARP exit for apps covered by the profile's tunnel rules.
+Hummingbird can chain Cloudflare WARP after the active VLESS/VMess proxy. When enabled, selected AI domains—including Gemini, Google Antigravity, and Google Flow—and the Windows Spotify processes use the WARP exit for apps covered by the profile's tunnel rules.
 
 In Hummingbird, select a saved profile and connect normally first. While connected, open **WARP setup**, click **Register automatically**, and confirm Cloudflare's terms. Hummingbird runs its bundled wgcf helper through the active VPN connection, saves the WARP profile, and reconnects with the WARP chain enabled. Manual import remains available as a fallback: run `wgcf register --accept-tos`, then `wgcf generate`, and paste `wgcf-profile.conf`.
 
@@ -51,7 +51,7 @@ Google's shared authentication and asset services, plus Cloudflare challenge ser
 
 To change the exit location, download another WireGuard configuration and import it over the saved one. To use WARP instead, disable Proton or enable Cloudflare WARP; each profile can use only one second-hop provider at a time.
 
-Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites and Spotify, including Google's shared authentication and asset services and Cloudflare challenge services, through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
+Each profile can save both configurations and use one provider at a time. Proton routes the built-in AI sites—including Gemini, Google Antigravity, and Google Flow—and Spotify, including Google's shared authentication and asset services and Cloudflare challenge services, through the imported WireGuard exit, subject to your app split rules. Windows shares DNS across apps, so queries for those domains use the DNS server from the imported file. The base proxy must relay UDP. Traffic assigned to Proton stays on that route if the second hop fails.
 
 On **Routing**, use the provider selector to inspect WARP or Proton settings. **Allow IPv6 through Proton** is saved per profile and is available when the imported config includes IPv6 addresses and routes. IPv4 is used by default. Changing this setting while Proton is connected reconnects the tunnel.
 

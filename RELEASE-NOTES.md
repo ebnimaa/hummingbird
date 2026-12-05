@@ -1,4 +1,6 @@
-# Hummingbird v1.4.3
+# Hummingbird v1.4.4
+
+- Route Google Antigravity and Google Flow through the active WARP or Proton second hop.
 
 - Added a bilingual first-run setup guide and a setup-guide command in the app menu.
 - Added actionable connection recommendations and copyable support reports with engine logs.
@@ -10,4 +12,4 @@
 
 This release is unsigned. Exit the old app from its tray menu before opening the new version. Existing profiles remain stored locally under your Windows account.
 
-[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.3/THIRD-PARTY-NOTICES.md)
+[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.4/THIRD-PARTY-NOTICES.md)

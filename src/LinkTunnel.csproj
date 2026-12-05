@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Hummingbird</AssemblyName>
     <Product>Hummingbird</Product>
-    <Version>1.4.3</Version>
+    <Version>1.4.4</Version>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ApplicationIcon>Hummingbird.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

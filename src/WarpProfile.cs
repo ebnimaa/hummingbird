@@ -13,7 +13,8 @@ internal sealed record WarpProfile : WireGuardProfile
 
     public static readonly string[] AiDomains =
     [
-        .. GeminiDomains, "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
+        .. GeminiDomains, "antigravity.google", "antigravity.google.com", "flow.google.com",
+        "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
         "claude.ai", "anthropic.com", "perplexity.ai", "x.ai", "grok.com", "deepseek.com",
         "mistral.ai", "copilot.microsoft.com", "openrouter.ai", "huggingface.co", "poe.com",
         "you.com", "ideogram.ai", "midjourney.com", "runwayml.com", "elevenlabs.io",
