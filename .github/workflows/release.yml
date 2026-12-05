@@ -38,20 +38,8 @@ jobs:
           pwsh -NoProfile -ExecutionPolicy Bypass -File Install-Engines.ps1 -Destination portable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination portable
-          $expected = @(
-            'Hummingbird.exe', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
-            'engine/sing-box.exe', 'engine/libcronet.dll', 'engine/LICENSE',
-            'engine/GPL-3.0.txt', 'engine/LICENSE-Cronet.txt',
-            'engine/xray/xray.exe', 'engine/xray/LICENSE',
-            'engine/wgcf/wgcf.exe', 'engine/wgcf/LICENSE'
-          )
-          $root = (Resolve-Path portable).Path
-          $actual = Get-ChildItem -LiteralPath $root -File -Recurse -Force | ForEach-Object {
-            [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
-          }
-          if (Compare-Object ($expected | Sort-Object) ($actual | Sort-Object)) {
-            throw 'Unexpected release contents. Check the bundle before publishing.'
-          }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File Verify-Release.ps1 -Directory portable -ExpectedVersion $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $zip = "Hummingbird-v$version-Windows-x64-Bundled.zip"
           Compress-Archive -Path 'portable/*' -DestinationPath $zip -CompressionLevel Optimal
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -59,6 +47,8 @@ jobs:
           "$hash  $zip" | Set-Content -LiteralPath $checksum -Encoding ascii
           "ZIP_NAME=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "CHECKSUM_NAME=$checksum" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Run regression tests
+        run: dotnet test tests/LinkTunnel.Tests/LinkTunnel.Tests.csproj -c Release
       - name: Publish GitHub release
         shell: pwsh
         env:

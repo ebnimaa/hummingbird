@@ -5,13 +5,17 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'Install-Engines.ps1'
+      - 'Verify-Release.ps1'
       - '.github/workflows/windows-build.yml'
   pull_request:
     branches: [main]
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'Install-Engines.ps1'
+      - 'Verify-Release.ps1'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
@@ -30,6 +34,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Build Windows x64 (unsigned binaries)
         run: dotnet publish src/LinkTunnel.csproj -c Release -r win-x64 --self-contained false -o publish
+      - name: Run regression tests
+        run: dotnet test tests/LinkTunnel.Tests/LinkTunnel.Tests.csproj -c Release
       - uses: actions/upload-artifact@v4
         with:
           name: hummingbird-windows-x64-unsigned
@@ -44,6 +50,7 @@ jobs:
           dotnet publish src/LinkTunnel.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o portable
           pwsh -NoProfile -ExecutionPolicy Bypass -File Install-Engines.ps1 -Destination portable
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md -Destination portable
+          pwsh -NoProfile -ExecutionPolicy Bypass -File Verify-Release.ps1 -Directory portable
       - uses: actions/upload-artifact@v4
         with:
           name: Hummingbird-Windows-x64

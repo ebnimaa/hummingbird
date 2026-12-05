@@ -1,5 +1,25 @@
 Add profile…	افزودن…
 Add profile	افزودن نمایه
+Welcome to Hummingbird	به هامینگ‌برد خوش آمدید
+Let's get your first connection ready	بیایید اولین اتصال را آماده کنیم
+Add a VLESS or VMess share link from your provider.	پیوند اشتراکی VLESS یا VMess ارائه‌دهنده را اضافه کنید.
+Select your profile and click Connect. Windows administrator access is required for the virtual adapter.	نمایه را انتخاب کرده و اتصال را بزنید. آداپتور مجازی به دسترسی مدیر ویندوز نیاز دارد.
+Optionally add WARP or Proton on Routing for AI sites and Spotify.	در صورت نیاز، WARP یا Proton را در مسیر‌دهی برای سایت‌های هوش مصنوعی و اسپاتیفای اضافه کنید.
+Use the latency test and Engine logs to verify the connection before sharing this setup.	با آزمون تأخیر و گزارش موتور، اتصال را پیش از تحویل این تنظیمات بررسی کنید.
+Set up later	بعداً تنظیم می‌کنم
+Setup guide	راهنمای راه‌اندازی
+Copy support report	کپی گزارش پشتیبانی
+Recommended action: {0}	اقدام پیشنهادی: {0}
+No engine output is available.	خروجی موتور موجود نیست.
+Engine log	گزارش موتور
+Extract the complete Hummingbird ZIP, including the engine folder, and reopen Hummingbird.	کل فایل ZIP هامینگ‌برد، شامل پوشهٔ موتور را استخراج و برنامه را دوباره باز کنید.
+Replace the profile with a current share link from your provider, then reconnect.	نمایه را با یک پیوند اشتراکی جدید از ارائه‌دهنده جایگزین کرده و دوباره وصل شوید.
+Restart Windows, confirm that the latest Hummingbird build is approved by your administrator, and try again.	ویندوز را راه‌اندازی مجدد کنید، تایید مدیر برای آخرین نسخهٔ هامینگ‌برد را بررسی و دوباره تلاش کنید.
+The second hop needs UDP. Disconnect WARP or Proton, verify the base profile, and use a base proxy that relays UDP.	مسیر دوم به UDP نیاز دارد. WARP یا Proton را قطع کنید، نمایهٔ اصلی را بررسی کرده و از پروکسی پایه‌ای با پشتیبانی UDP استفاده کنید.
+Reconnect WARP. If it still fails, use a base proxy that relays UDP or switch to Proton.	WARP را دوباره وصل کنید. اگر مشکل ادامه داشت، از پروکسی پایه‌ای با UDP استفاده یا به Proton تغییر دهید.
+Confirm that your Windows account can access Local AppData, close other Hummingbird builds, and retry.	دسترسی حساب ویندوز به Local AppData را بررسی، نسخه‌های دیگر هامینگ‌برد را ببندید و دوباره تلاش کنید.
+Reconnect the base profile. If the failure repeats, try another server or verify DNS access through the provider.	نمایهٔ پایه را دوباره وصل کنید. اگر خطا تکرار شد، سرور دیگری را امتحان کنید یا دسترسی DNS ارائه‌دهنده را بررسی کنید.
+Reconnect once and copy this support report if the problem repeats.	یک‌بار دوباره وصل شوید و اگر مشکل تکرار شد این گزارش پشتیبانی را کپی کنید.
 Edit profile	ویرایش نمایه
 Edit	ویرایش
 Remove	حذف

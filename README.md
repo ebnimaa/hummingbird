@@ -16,6 +16,8 @@ Open **Subscriptions** to import a plain-text or Base64 feed of VLESS and VMess 
 
 [GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
+For controlled customer distribution, use the [customer beta checklist](docs/CUSTOMER-BETA.md). Current releases are unsigned, so distribute the GitHub release checksum and disclose possible SmartScreen or antivirus reputation warnings.
+
 ## Profiles and traffic
 
 
@@ -74,7 +76,7 @@ Hummingbird source code is available under the [MIT License](LICENSE). The bundl
 
 ## Code signing policy
 
-Hummingbird is applying for free code signing through [SignPath.io](https://signpath.io/), with a certificate from the [SignPath Foundation](https://signpath.org/). The repository maintainer is responsible for authoring, reviewing, and approving releases. The signing scope is the Hummingbird application built from this repository. Bundled engines are distributed as supplied by their upstream projects.
+Current customer beta builds are unsigned. The signing application was not approved, so Hummingbird must be distributed with that limitation disclosed and with the SHA-256 checksum from its GitHub release. Trusted signing can be added only after an approved signing provider and release-verification policy are configured. The repository maintainer is responsible for authoring, reviewing, and approving releases. Bundled engines are distributed as supplied by their upstream projects.
 
 ## Privacy
 

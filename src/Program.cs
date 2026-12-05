@@ -52,6 +52,7 @@ internal sealed partial class MainWindow : Form
     private readonly Button menuButton = new() { Text = L.T("App menu") };
     private readonly ContextMenuStrip appMenu = new();
     private readonly ToolStripMenuItem menuLogs = new(L.T("Engine logs"));
+    private readonly ToolStripMenuItem menuSetup = new(L.T("Setup guide"));
     private readonly ToolStripMenuItem menuHide = new(L.T("Hide to tray"));
     private readonly ToolStripMenuItem menuLanguage = new(L.Persian ? "English" : "فارسی");
     private int activeTab;
@@ -219,6 +220,7 @@ internal sealed partial class MainWindow : Form
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         LoadProfiles(reportErrors: false);
+        Shown += (_, _) => OfferOnboarding();
         RefreshControls();
         monitor.Start();
     }
@@ -245,9 +247,10 @@ internal sealed partial class MainWindow : Form
 
     private void SetupMenus()
     {
-        appMenu.Items.AddRange([menuLogs, menuHide, new ToolStripSeparator(), menuLanguage]);
+        appMenu.Items.AddRange([menuSetup, menuLogs, menuHide, new ToolStripSeparator(), menuLanguage]);
         appMenu.RightToLeft = L.Persian ? RightToLeft.Yes : RightToLeft.No;
         DashboardTheme.StyleMenu(appMenu);
+        menuSetup.Click += (s, e) => ShowOnboarding(force: true);
         menuLogs.Click += (s, e) => ShowLogs();
         menuHide.Click += (s, e) => HideToTray();
         menuLanguage.Click += (s, e) => ChangeLanguage();
@@ -300,6 +303,7 @@ internal sealed partial class MainWindow : Form
         appCount.Text = L.F("{0} selected", L.Number(appList.Items.Count));
 
         menuLogs.Enabled = !exitRequested;
+        menuSetup.Enabled = ReadyForChanges;
         menuHide.Enabled = !exitRequested && !dialogOpen;
         menuLanguage.Enabled = ready && tunnel is null;
 
@@ -1399,11 +1403,39 @@ internal sealed partial class MainWindow : Form
             return;
         if (Visible)
         {
-            using var dialog = new ConnectionErrorDialog(heading, message);
+            using var dialog = new ConnectionErrorDialog(heading, message, engineLog.Snapshot());
             ShowSettingsDialog(dialog);
         }
         else
-            tray.ShowBalloonTip(4000, heading, message, ToolTipIcon.Warning);
+        {
+            var diagnostic = ConnectionDiagnostics.Create(heading, message, engineLog.Snapshot());
+            tray.ShowBalloonTip(6000, heading, diagnostic.Recommendation, ToolTipIcon.Warning);
+        }
+    }
+
+    private void OfferOnboarding()
+    {
+        if (customConnectTunnel is null && profilesAvailable &&
+            OnboardingState.ShouldShow(savedProfiles.Profiles.Length))
+            ShowOnboarding(force: false);
+    }
+
+    private void ShowOnboarding(bool force)
+    {
+        if (exitRequested || dialogOpen)
+            return;
+        using var dialog = new OnboardingDialog();
+        var result = ShowSettingsDialog(dialog);
+        try { OnboardingState.MarkSeen(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            if (force)
+                ReportConnectionError(L.T("Setup guide"), L.T("Could not save the onboarding preference."));
+        }
+        if (result != DialogResult.OK || exitRequested)
+            return;
+        using var profile = new ProfileDialog(AddSavedProfile);
+        ShowSettingsDialog(profile);
     }
 
     private void ChangeLanguage()

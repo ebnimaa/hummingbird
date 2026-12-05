@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Hummingbird</AssemblyName>
     <Product>Hummingbird</Product>
-    <Version>1.4.2</Version>
+    <Version>1.4.3</Version>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ApplicationIcon>Hummingbird.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -15,5 +15,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Hummingbird.ico" LogicalName="Hummingbird.ico" />
     <EmbeddedResource Include="fa.tsv" LogicalName="Hummingbird.fa.tsv" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LinkTunnel.Tests" />
   </ItemGroup>
 </Project>
