@@ -5,6 +5,8 @@ namespace LinkTunnel;
 internal sealed class UpdateDialog : Form
 {
     private readonly UpdateRelease release;
+    private readonly bool tunnelActive;
+    private readonly Func<string, Task> installUpdate;
     private readonly TextBox notes = new()
     {
         Dock = DockStyle.Fill,
@@ -15,13 +17,15 @@ internal sealed class UpdateDialog : Form
     };
     private readonly Label status = DashboardTheme.Label("", 9, color: DashboardTheme.Muted);
     private readonly Button view = new() { Text = L.T("View release"), AutoSize = true };
-    private readonly Button download = new() { Text = L.T("Download verified update"), AutoSize = true };
+    private readonly Button download = new() { Text = L.T("Update now"), AutoSize = true };
     private readonly Button close = new() { Text = L.T("Later"), AutoSize = true, DialogResult = DialogResult.Cancel };
     private CancellationTokenSource? downloadOperation;
 
-    public UpdateDialog(UpdateRelease release)
+    public UpdateDialog(UpdateRelease release, bool tunnelActive, Func<string, Task> installUpdate)
     {
         this.release = release;
+        this.tunnelActive = tunnelActive;
+        this.installUpdate = installUpdate;
         Text = L.T("Update available");
         ClientSize = new(650, 470);
         MinimumSize = new(520, 380);
@@ -39,7 +43,7 @@ internal sealed class UpdateDialog : Form
         notes.Text = string.IsNullOrWhiteSpace(release.Notes)
             ? L.T("No release notes were provided.")
             : release.Notes.Replace("\r\n", Environment.NewLine);
-        status.Text = L.T("The downloaded ZIP must be checked against the official GitHub SHA-256 file. Hummingbird remains unsigned.");
+        status.Text = L.T("The update will be verified against the official GitHub SHA-256 file, installed, and relaunched. Hummingbird remains unsigned.");
         status.MaximumSize = new(590, 0);
 
         var actions = new FlowLayoutPanel
@@ -101,14 +105,18 @@ internal sealed class UpdateDialog : Form
             var path = await UpdateService.DownloadAsync(release, operation.Token, progress);
             if (IsDisposed)
                 return;
-            status.ForeColor = DashboardTheme.Active;
-            status.Text = L.T("Checksum verified. The update is ready in your Downloads folder. Exit Hummingbird before replacing the old files.");
-            Process.Start(new ProcessStartInfo("explorer.exe")
+            if (tunnelActive && L.Message(this,
+                    L.T("Installing the update will disconnect the active tunnel and restart Hummingbird. Continue?"),
+                    L.T("Install update"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             {
-                ArgumentList = { $"/select,{path}" },
-                UseShellExecute = false
-            });
-            download.Text = L.T("Verified and downloaded");
+                status.Text = L.T("Checksum verified. The update is saved in Downloads; it was not installed.");
+                download.Text = L.T("Update now");
+                return;
+            }
+            status.ForeColor = DashboardTheme.Active;
+            status.Text = L.T("Checksum verified. Installing and restarting Hummingbird…");
+            await installUpdate(path);
         }
         catch (OperationCanceledException)
         {

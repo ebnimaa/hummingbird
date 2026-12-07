@@ -16,7 +16,7 @@ Open **Subscriptions** to import a plain-text or Base64 feed of VLESS and VMess 
 
 [GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-Choose **App menu → Check for updates** to compare the installed version with the official GitHub release. Hummingbird downloads the release ZIP into your Downloads folder, verifies its published SHA-256 checksum and exact package size, and opens File Explorer. It never executes the downloaded update or replaces a running installation; exit Hummingbird and replace the old extracted files manually.
+Choose **App menu → Check for updates** to compare the installed version with the official GitHub release. Hummingbird downloads the release ZIP into Downloads, verifies its published SHA-256 checksum and exact package size, warns before disconnecting an active tunnel, then installs and restarts automatically. The updater keeps saved profiles in Windows Local AppData and rolls back to the previous installation if replacement fails.
 
 For controlled customer distribution, use the [customer beta checklist](docs/CUSTOMER-BETA.md). Current releases are unsigned, so distribute the GitHub release checksum and disclose possible SmartScreen or antivirus reputation warnings.
 

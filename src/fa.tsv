@@ -16,17 +16,27 @@ Could not reach the official GitHub release. Check your connection and try again
 Update available	به‌روزرسانی موجود است
 View release	مشاهده انتشار
 Download verified update	دانلود به‌روزرسانی تأییدشده
+Update now	اکنون به‌روزرسانی شود
 Later	بعداً
 Release notes	یادداشت‌های انتشار
 Hummingbird {0} is available	هامینگ‌برد {0} در دسترس است
 Installed version: {0}	نسخهٔ نصب‌شده: {0}
 No release notes were provided.	یادداشت انتشار ارائه نشده است.
 The downloaded ZIP must be checked against the official GitHub SHA-256 file. Hummingbird remains unsigned.	فایل ZIP دانلودشده باید با SHA-256 رسمی گیت‌هاب بررسی شود. هامینگ‌برد همچنان امضا نشده است.
+The update will be verified against the official GitHub SHA-256 file, installed, and relaunched. Hummingbird remains unsigned.	به‌روزرسانی با SHA-256 رسمی گیت‌هاب تأیید، نصب و مجدداً اجرا می‌شود. هامینگ‌برد همچنان امضا نشده است.
 Downloading and verifying the update…	در حال دانلود و تأیید به‌روزرسانی…
 Downloaded {0:0.0} MB of {1:0.0} MB…	{0:0.0} مگابایت از {1:0.0} مگابایت دانلود شد…
 Checksum verified. The update is ready in your Downloads folder. Exit Hummingbird before replacing the old files.	جمع کنترلی تأیید شد. به‌روزرسانی در پوشهٔ دانلودها آماده است. پیش از جایگزینی فایل‌های قبلی، هامینگ‌برد را ببندید.
 Verified and downloaded	تأیید و دانلود شد
 Update download cancelled.	دانلود به‌روزرسانی لغو شد.
+Installing the update will disconnect the active tunnel and restart Hummingbird. Continue?	نصب به‌روزرسانی، تونل فعال را قطع و هامینگ‌برد را مجدداً راه‌اندازی می‌کند. ادامه می‌دهید؟
+Install update	نصب به‌روزرسانی
+Checksum verified. The update is saved in Downloads; it was not installed.	جمع کنترلی تأیید شد. به‌روزرسانی در پوشهٔ دانلودها ذخیره شد اما نصب نشد.
+Checksum verified. Installing and restarting Hummingbird…	جمع کنترلی تأیید شد. در حال نصب و راه‌اندازی مجدد هامینگ‌برد…
+The verified update file could not be found.	فایل تأییدشدهٔ به‌روزرسانی پیدا نشد.
+The built-in updater could not be loaded.	به‌روزرسان داخلی بارگذاری نشد.
+Windows PowerShell is required to install updates.	برای نصب به‌روزرسانی به Windows PowerShell نیاز است.
+The updater could not be started.	به‌روزرسان شروع نشد.
 The update service returned an invalid response.	سرویس به‌روزرسانی پاسخ نامعتبری داد.
 The latest release has an invalid version.	آخرین انتشار نسخهٔ نامعتبر دارد.
 The latest release is missing its verified download assets.	فایل‌های تاییدشدهٔ دانلود در آخرین انتشار وجود ندارند.

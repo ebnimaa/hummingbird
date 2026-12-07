@@ -1,5 +1,7 @@
-# Hummingbird v1.4.5
+# Hummingbird v1.4.6
 
+- The verified update button can now disconnect an active tunnel with confirmation, replace the installation, and relaunch Hummingbird automatically.
+- Failed self-updates roll back to the previous installation and relaunch it.
 - Added an in-app update check with official GitHub release notes, exact asset selection, size validation, and SHA-256 verification before the ZIP is exposed in Downloads.
 - Route Google Antigravity and Google Flow through the active WARP or Proton second hop.
 
@@ -13,4 +15,4 @@
 
 This release is unsigned. Exit the old app from its tray menu before opening the new version. Existing profiles remain stored locally under your Windows account.
 
-[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.5/THIRD-PARTY-NOTICES.md)
+[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.6/THIRD-PARTY-NOTICES.md)

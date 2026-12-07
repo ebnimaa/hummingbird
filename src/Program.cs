@@ -1459,11 +1459,12 @@ internal sealed partial class MainWindow : Form
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using var dialog = new UpdateDialog(release);
+            using var dialog = new UpdateDialog(release, tunnel is not null, InstallUpdateAsync);
             dialogOpen = false;
             RefreshControls();
             ShowSettingsDialog(dialog);
         }
+
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or
             InvalidDataException or IOException or System.Text.Json.JsonException)
         {
@@ -1476,6 +1477,17 @@ internal sealed partial class MainWindow : Form
             dialogOpen = false;
             RefreshControls();
         }
+    }
+
+    private async Task InstallUpdateAsync(string archivePath)
+    {
+        if (tunnel is not null)
+            await DisconnectAsync(L.T("Disconnected for update"));
+        CancelPendingOperations();
+        UpdateService.StartInstaller(archivePath);
+        exitRequested = true;
+        allowClose = true;
+        Close();
     }
 
     private void ChangeLanguage()

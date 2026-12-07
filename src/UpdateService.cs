@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 
@@ -96,6 +97,7 @@ internal static class UpdateService
                 await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
                 progress?.Report(total);
             }
+
             await output.FlushAsync(token).ConfigureAwait(false);
             if (release.ArchiveSize > 0 && total != release.ArchiveSize)
                 throw new InvalidDataException(L.T("The update download was incomplete."));
@@ -111,6 +113,41 @@ internal static class UpdateService
             try { File.Delete(temporary); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    public static void StartInstaller(string archivePath)
+    {
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException(L.T("The verified update file could not be found."), archivePath);
+        var tempDirectory = Path.Combine(Path.GetTempPath(),
+            "Hummingbird-update-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        var script = Path.Combine(tempDirectory, "Update-Installation.ps1");
+        using (var resource = typeof(UpdateService).Assembly.GetManifestResourceStream(
+            "Hummingbird.Update-Installation.ps1") ??
+            throw new InvalidOperationException(L.T("The built-in updater could not be loaded.")))
+        using (var output = new FileStream(script, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            resource.CopyTo(output);
+
+        var powershell = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
+        if (!File.Exists(powershell))
+            throw new PlatformNotSupportedException(L.T("Windows PowerShell is required to install updates."));
+        if (Process.Start(new ProcessStartInfo(powershell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            ArgumentList =
+            {
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-File", script,
+                "-Archive", archivePath,
+                "-InstallDirectory", AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar),
+                "-ProcessId", Environment.ProcessId.ToString()
+            }
+        }) is null)
+            throw new InvalidOperationException(L.T("The updater could not be started."));
     }
 
     internal static bool TryParseChecksum(string text, string expectedFile, out string checksum)
