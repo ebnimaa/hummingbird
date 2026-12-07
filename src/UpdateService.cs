@@ -16,6 +16,8 @@ internal sealed record UpdateRelease(
     string ArchiveName,
     long ArchiveSize);
 
+internal sealed record DownloadedUpdate(string Path, string Sha256);
+
 internal static class UpdateService
 {
     private const string LatestReleaseUrl =
@@ -58,7 +60,7 @@ internal static class UpdateService
             archiveUrl, checksumUrl, archive.Name, archive.Size);
     }
 
-    public static async Task<string> DownloadAsync(UpdateRelease release, CancellationToken token,
+    public static async Task<DownloadedUpdate> DownloadAsync(UpdateRelease release, CancellationToken token,
         IProgress<long>? progress = null)
     {
         var expected = await ReadExpectedChecksumAsync(release, token).ConfigureAwait(false);
@@ -106,7 +108,7 @@ internal static class UpdateService
                 throw new CryptographicException(L.T("The update checksum did not match the GitHub release."));
             output.Close();
             File.Move(temporary, finalPath);
-            return finalPath;
+            return new(finalPath, actual);
         }
         finally
         {
@@ -115,10 +117,10 @@ internal static class UpdateService
         }
     }
 
-    public static void StartInstaller(string archivePath)
+    public static void StartInstaller(DownloadedUpdate update)
     {
-        if (!File.Exists(archivePath))
-            throw new FileNotFoundException(L.T("The verified update file could not be found."), archivePath);
+        if (!File.Exists(update.Path))
+            throw new FileNotFoundException(L.T("The verified update file could not be found."), update.Path);
         var tempDirectory = Path.Combine(Path.GetTempPath(),
             "Hummingbird-update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
@@ -142,7 +144,8 @@ internal static class UpdateService
                 "-NoProfile",
                 "-ExecutionPolicy", "Bypass",
                 "-File", script,
-                "-Archive", archivePath,
+                "-Archive", update.Path,
+                "-ExpectedSha256", update.Sha256,
                 "-InstallDirectory", AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar),
                 "-ProcessId", Environment.ProcessId.ToString()
             }

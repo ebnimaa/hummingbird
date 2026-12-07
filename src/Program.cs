@@ -1479,12 +1479,12 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private async Task InstallUpdateAsync(string archivePath)
+    private async Task InstallUpdateAsync(DownloadedUpdate update)
     {
         if (tunnel is not null)
             await DisconnectAsync(L.T("Disconnected for update"));
         CancelPendingOperations();
-        UpdateService.StartInstaller(archivePath);
+        UpdateService.StartInstaller(update);
         exitRequested = true;
         allowClose = true;
         Close();

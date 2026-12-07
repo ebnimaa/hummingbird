@@ -4,6 +4,8 @@ param(
     [Parameter(Mandatory)]
     [string]$InstallDirectory,
     [Parameter(Mandatory)]
+    [string]$ExpectedSha256,
+    [Parameter(Mandatory)]
     [int]$ProcessId,
     [switch]$NoRelaunch
 )
@@ -18,6 +20,7 @@ $failed = Join-Path $parent ("Hummingbird-failed-" + $token)
 $oldMoved = $false
 $newInstalled = $false
 $log = Join-Path ([IO.Path]::GetTempPath()) 'Hummingbird-update.log'
+$verifiedArchive = Join-Path ([IO.Path]::GetTempPath()) ("Hummingbird-verified-" + $token + ".zip")
 
 try {
     $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
@@ -26,7 +29,12 @@ try {
     }
 
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
-    Expand-Archive -LiteralPath $Archive -DestinationPath $stage -Force
+    Copy-Item -LiteralPath $Archive -Destination $verifiedArchive
+    $actualHash = (Get-FileHash -LiteralPath $verifiedArchive -Algorithm SHA256).Hash
+    if (!$ExpectedSha256.Equals($actualHash, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "The update archive changed after verification."
+    }
+    Expand-Archive -LiteralPath $verifiedArchive -DestinationPath $stage -Force
     if (!(Test-Path -LiteralPath (Join-Path $stage 'Hummingbird.exe') -PathType Leaf)) {
         throw "The verified update does not contain Hummingbird.exe."
     }
@@ -59,5 +67,8 @@ try {
 } finally {
     if (Test-Path -LiteralPath $stage) {
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $verifiedArchive) {
+        Remove-Item -LiteralPath $verifiedArchive -Force -ErrorAction SilentlyContinue
     }
 }

@@ -6,7 +6,7 @@ internal sealed class UpdateDialog : Form
 {
     private readonly UpdateRelease release;
     private readonly bool tunnelActive;
-    private readonly Func<string, Task> installUpdate;
+    private readonly Func<DownloadedUpdate, Task> installUpdate;
     private readonly TextBox notes = new()
     {
         Dock = DockStyle.Fill,
@@ -21,7 +21,7 @@ internal sealed class UpdateDialog : Form
     private readonly Button close = new() { Text = L.T("Later"), AutoSize = true, DialogResult = DialogResult.Cancel };
     private CancellationTokenSource? downloadOperation;
 
-    public UpdateDialog(UpdateRelease release, bool tunnelActive, Func<string, Task> installUpdate)
+    public UpdateDialog(UpdateRelease release, bool tunnelActive, Func<DownloadedUpdate, Task> installUpdate)
     {
         this.release = release;
         this.tunnelActive = tunnelActive;
@@ -102,7 +102,7 @@ internal sealed class UpdateDialog : Form
                     status.Text = L.F("Downloaded {0:0.0} MB of {1:0.0} MB…",
                         bytes / 1024d / 1024d, release.ArchiveSize / 1024d / 1024d);
             });
-            var path = await UpdateService.DownloadAsync(release, operation.Token, progress);
+            var update = await UpdateService.DownloadAsync(release, operation.Token, progress);
             if (IsDisposed)
                 return;
             if (tunnelActive && L.Message(this,
@@ -116,7 +116,7 @@ internal sealed class UpdateDialog : Form
             }
             status.ForeColor = DashboardTheme.Active;
             status.Text = L.T("Checksum verified. Installing and restarting Hummingbird…");
-            await installUpdate(path);
+            await installUpdate(update);
         }
         catch (OperationCanceledException)
         {

@@ -37,6 +37,7 @@ The verified update file could not be found.	فایل تأییدشدهٔ به‌
 The built-in updater could not be loaded.	به‌روزرسان داخلی بارگذاری نشد.
 Windows PowerShell is required to install updates.	برای نصب به‌روزرسانی به Windows PowerShell نیاز است.
 The updater could not be started.	به‌روزرسان شروع نشد.
+The update archive changed after verification.	بایگانی به‌روزرسانی پس از تأیید تغییر کرده است.
 The update service returned an invalid response.	سرویس به‌روزرسانی پاسخ نامعتبری داد.
 The latest release has an invalid version.	آخرین انتشار نسخهٔ نامعتبر دارد.
 The latest release is missing its verified download assets.	فایل‌های تاییدشدهٔ دانلود در آخرین انتشار وجود ندارند.
