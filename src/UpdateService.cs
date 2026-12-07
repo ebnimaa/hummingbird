@@ -141,7 +141,8 @@ internal static class UpdateService
         {
             UseShellExecute = false,
             CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(installDirectory)!,
+            WorkingDirectory = Path.GetDirectoryName(
+                Path.TrimEndingDirectorySeparator(installDirectory))!,
             ArgumentList =
             {
                 "-NoProfile",
@@ -168,8 +169,7 @@ internal static class UpdateService
             Path.TrimEndingDirectorySeparator(full)
                 .Equals(Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(L.T("Hummingbird cannot update from a drive root directory."));
-        return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
-            Path.DirectorySeparatorChar;
+        return Path.TrimEndingDirectorySeparator(full);
     }
 
     internal static string ReadInstallerScript()

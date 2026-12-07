@@ -32,9 +32,10 @@ public sealed class UpdateServiceTests
     public void InstallDirectoryIsCanonicalAndRejectsDriveRoot()
     {
         var root = Path.GetPathRoot(Environment.SystemDirectory)!;
+        var canonical = UpdateService.CanonicalInstallDirectory(Path.Combine(Path.GetTempPath(), "."));
 
-        Assert.Equal(Path.GetFullPath(Path.GetTempPath()), UpdateService.CanonicalInstallDirectory(
-            Path.Combine(Path.GetTempPath(), ".")));
+        Assert.Equal(Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())), canonical);
+        Assert.False(canonical.EndsWith(Path.DirectorySeparatorChar));
         Assert.Throws<InvalidOperationException>(() => UpdateService.CanonicalInstallDirectory(root));
     }
 
@@ -250,7 +251,7 @@ public sealed class UpdateServiceTests
                 ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", command }
             };
             start.Environment["HUMMINGBIRD_UPDATE_ARCHIVE"] = archive;
-            start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] = install;
+            start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] = install + Path.DirectorySeparatorChar;
             start.Environment["HUMMINGBIRD_UPDATE_SHA256"] = expectedSha256 ??
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive)));
             start.Environment["HUMMINGBIRD_UPDATE_PID"] = int.MaxValue.ToString();

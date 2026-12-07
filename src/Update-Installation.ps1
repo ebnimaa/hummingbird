@@ -11,6 +11,11 @@ if ([string]::IsNullOrWhiteSpace($Archive) -or [string]::IsNullOrWhiteSpace($Ins
 }
 $installRoot = [IO.Path]::GetPathRoot($InstallDirectory)
 $install = [IO.Path]::GetFullPath($InstallDirectory)
+$root = [IO.Path]::GetPathRoot($install)
+if (![string]::IsNullOrWhiteSpace($root) -and
+    !$install.Equals($root, [StringComparison]::OrdinalIgnoreCase)) {
+    $install = $install.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+}
 $parent = [IO.Path]::GetDirectoryName($install)
 $token = [guid]::NewGuid().ToString('N')
 $stage = $null
