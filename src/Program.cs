@@ -53,6 +53,7 @@ internal sealed partial class MainWindow : Form
     private readonly ContextMenuStrip appMenu = new();
     private readonly ToolStripMenuItem menuLogs = new(L.T("Engine logs"));
     private readonly ToolStripMenuItem menuSetup = new(L.T("Setup guide"));
+    private readonly ToolStripMenuItem menuUpdates = new(L.T("Check for updates"));
     private readonly ToolStripMenuItem menuHide = new(L.T("Hide to tray"));
     private readonly ToolStripMenuItem menuLanguage = new(L.Persian ? "English" : "فارسی");
     private int activeTab;
@@ -247,10 +248,11 @@ internal sealed partial class MainWindow : Form
 
     private void SetupMenus()
     {
-        appMenu.Items.AddRange([menuSetup, menuLogs, menuHide, new ToolStripSeparator(), menuLanguage]);
+        appMenu.Items.AddRange([menuUpdates, menuSetup, menuLogs, menuHide, new ToolStripSeparator(), menuLanguage]);
         appMenu.RightToLeft = L.Persian ? RightToLeft.Yes : RightToLeft.No;
         DashboardTheme.StyleMenu(appMenu);
         menuSetup.Click += (s, e) => ShowOnboarding(force: true);
+        menuUpdates.Click += async (s, e) => await CheckForUpdatesAsync();
         menuLogs.Click += (s, e) => ShowLogs();
         menuHide.Click += (s, e) => HideToTray();
         menuLanguage.Click += (s, e) => ChangeLanguage();
@@ -304,6 +306,7 @@ internal sealed partial class MainWindow : Form
 
         menuLogs.Enabled = !exitRequested;
         menuSetup.Enabled = ReadyForChanges;
+        menuUpdates.Enabled = ReadyForChanges;
         menuHide.Enabled = !exitRequested && !dialogOpen;
         menuLanguage.Enabled = ready && tunnel is null;
 
@@ -1436,6 +1439,43 @@ internal sealed partial class MainWindow : Form
             return;
         using var profile = new ProfileDialog(AddSavedProfile);
         ShowSettingsDialog(profile);
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (!ReadyForChanges || exitRequested)
+            return;
+        dialogOpen = true;
+        menuUpdates.Enabled = false;
+        RefreshControls();
+        try
+        {
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var release = await UpdateService.CheckAsync(cancellation.Token);
+            if (release is null)
+            {
+                L.Message(this, L.F("Hummingbird is up to date ({0}).",
+                        UpdateService.CurrentVersion.ToString(3)), L.T("Check for updates"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using var dialog = new UpdateDialog(release);
+            dialogOpen = false;
+            RefreshControls();
+            ShowSettingsDialog(dialog);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or
+            InvalidDataException or IOException or System.Text.Json.JsonException)
+        {
+            ReportConnectionError(L.T("Could not check for updates"),
+                L.T("Could not reach the official GitHub release. Check your connection and try again.") +
+                Environment.NewLine + error.Message);
+        }
+        finally
+        {
+            dialogOpen = false;
+            RefreshControls();
+        }
     }
 
     private void ChangeLanguage()

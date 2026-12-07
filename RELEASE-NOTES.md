@@ -1,5 +1,6 @@
-# Hummingbird v1.4.4
+# Hummingbird v1.4.5
 
+- Added an in-app update check with official GitHub release notes, exact asset selection, size validation, and SHA-256 verification before the ZIP is exposed in Downloads.
 - Route Google Antigravity and Google Flow through the active WARP or Proton second hop.
 
 - Added a bilingual first-run setup guide and a setup-guide command in the app menu.
@@ -12,4 +13,4 @@
 
 This release is unsigned. Exit the old app from its tray menu before opening the new version. Existing profiles remain stored locally under your Windows account.
 
-[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.4/THIRD-PARTY-NOTICES.md)
+[Engine source and notices](https://github.com/ebnimaa/hummingbird/blob/v1.4.5/THIRD-PARTY-NOTICES.md)

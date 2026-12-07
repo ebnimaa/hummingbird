@@ -9,6 +9,33 @@ Use the latency test and Engine logs to verify the connection before sharing thi
 Set up later	بعداً تنظیم می‌کنم
 Setup guide	راهنمای راه‌اندازی
 Copy support report	کپی گزارش پشتیبانی
+Check for updates	بررسی به‌روزرسانی
+Hummingbird is up to date ({0}).	هامینگ‌برد به‌روز است ({0}).
+Could not check for updates	بررسی به‌روزرسانی انجام نشد
+Could not reach the official GitHub release. Check your connection and try again.	دسترسی به انتشار رسمی گیت‌هاب ممکن نبود. اتصال را بررسی و دوباره تلاش کنید.
+Update available	به‌روزرسانی موجود است
+View release	مشاهده انتشار
+Download verified update	دانلود به‌روزرسانی تأییدشده
+Later	بعداً
+Release notes	یادداشت‌های انتشار
+Hummingbird {0} is available	هامینگ‌برد {0} در دسترس است
+Installed version: {0}	نسخهٔ نصب‌شده: {0}
+No release notes were provided.	یادداشت انتشار ارائه نشده است.
+The downloaded ZIP must be checked against the official GitHub SHA-256 file. Hummingbird remains unsigned.	فایل ZIP دانلودشده باید با SHA-256 رسمی گیت‌هاب بررسی شود. هامینگ‌برد همچنان امضا نشده است.
+Downloading and verifying the update…	در حال دانلود و تأیید به‌روزرسانی…
+Downloaded {0:0.0} MB of {1:0.0} MB…	{0:0.0} مگابایت از {1:0.0} مگابایت دانلود شد…
+Checksum verified. The update is ready in your Downloads folder. Exit Hummingbird before replacing the old files.	جمع کنترلی تأیید شد. به‌روزرسانی در پوشهٔ دانلودها آماده است. پیش از جایگزینی فایل‌های قبلی، هامینگ‌برد را ببندید.
+Verified and downloaded	تأیید و دانلود شد
+Update download cancelled.	دانلود به‌روزرسانی لغو شد.
+The update service returned an invalid response.	سرویس به‌روزرسانی پاسخ نامعتبری داد.
+The latest release has an invalid version.	آخرین انتشار نسخهٔ نامعتبر دارد.
+The latest release is missing its verified download assets.	فایل‌های تاییدشدهٔ دانلود در آخرین انتشار وجود ندارند.
+The latest release contains an unsafe download URL.	آخرین انتشار نشانی دانلود ناامن دارد.
+The update archive size does not match GitHub's release metadata.	اندازهٔ بایگانی با فرادادهٔ انتشار گیت‌هاب مطابقت ندارد.
+The update archive exceeds its expected size.	بایگانی به‌روزرسانی از اندازهٔ مورد انتظار بزرگ‌تر است.
+The update download was incomplete.	دانلود به‌روزرسانی کامل نبود.
+The update checksum did not match the GitHub release.	جمع کنترلی به‌روزرسانی با انتشار گیت‌هاب مطابقت نداشت.
+The GitHub release checksum is invalid.	جمع کنترلی انتشار گیت‌هاب نامعتبر است.
 Recommended action: {0}	اقدام پیشنهادی: {0}
 No engine output is available.	خروجی موتور موجود نیست.
 Engine log	گزارش موتور
