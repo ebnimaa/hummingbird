@@ -69,6 +69,30 @@ public sealed class UiLocalizationTests
         }
     }
 
+    [Fact]
+    public void UpdateReadyIsSignaledOnlyAfterWindowIsShown()
+    {
+        RunOnStaThread(() =>
+        {
+            var marker = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            try
+            {
+                Environment.SetEnvironmentVariable("HUMMINGBIRD_UPDATE_READY_FILE", marker);
+                using var form = new Form();
+                Program.RegisterUpdateReadyWhenShown(form);
+                Assert.False(File.Exists(marker));
+                form.Shown += (_, _) => form.BeginInvoke(() => form.Close());
+                form.ShowDialog();
+                Assert.True(File.Exists(marker));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("HUMMINGBIRD_UPDATE_READY_FILE", null);
+                File.Delete(marker);
+            }
+        });
+    }
+
     private static void AssertDialogFits(Form form)
     {
         form.CreateControl();

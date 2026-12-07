@@ -37,7 +37,7 @@ internal static class Program
         {
             using var window = new MainWindow();
             _ = window.Handle;
-            SignalUpdateReady();
+            RegisterUpdateReadyWhenShown(window);
             var registration = ThreadPool.RegisterWaitForSingleObject(showWindow, (s, e) =>
             {
                 try { window.BeginInvoke(window.OpenWindow); }
@@ -67,6 +67,7 @@ internal static class Program
                 or NotSupportedException)
             {
             }
+
         }
         var updateLog = Path.Combine(Path.GetTempPath(), "Hummingbird-update.log");
         try
@@ -76,11 +77,15 @@ internal static class Program
                 UpdateRecoveryMessage = File.ReadAllText(updateLog);
                 File.Delete(updateLog);
             }
+
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
         }
     }
+
+    internal static void RegisterUpdateReadyWhenShown(Form window) =>
+        window.Shown += (_, _) => SignalUpdateReady();
 }
 
 internal sealed partial class MainWindow : Form
