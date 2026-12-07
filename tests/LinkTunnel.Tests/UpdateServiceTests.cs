@@ -8,6 +8,21 @@ namespace LinkTunnel.Tests;
 public sealed class UpdateServiceTests
 {
     [Theory]
+    [InlineData(typeof(CryptographicException), "could not be verified")]
+    [InlineData(typeof(HttpRequestException), "could not reach")]
+    [InlineData(typeof(InvalidDataException), "invalid or incomplete")]
+    [InlineData(typeof(IOException), "could not save or install")]
+    public void UpdateErrorsUseNoviceFriendlyMessages(Type errorType, string expected)
+    {
+        var error = (Exception)Activator.CreateInstance(errorType)!;
+
+        var message = UpdateErrorMessage.For(error);
+
+        Assert.Contains(expected, message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("0x", message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
     [InlineData("v1.4.4", 1, 4, 4)]
     [InlineData("1.5.0", 1, 5, 0)]
     public void ParsesReleaseTags(string text, int major, int minor, int build)
@@ -99,6 +114,37 @@ public sealed class UpdateServiceTests
         Assert.Equal("engine", fixture.ReadInstalledFile("engine/sing-box.exe"));
     }
 
+    [Fact]
+    public async Task UpdaterRestoresPreviousInstallationWhenNewAppExitsImmediately()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddPayloadFile("engine/sing-box.exe", "engine");
+        fixture.CreateArchive();
+
+        var result = await fixture.RunAsync(simulateImmediateExit: true);
+
+        Assert.NotEqual(0, result);
+        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.True(File.Exists(fixture.RelaunchMarker));
+    }
+
+    [Fact]
+    public async Task UpdaterRejectsUnsafeArchivePaths()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddPayloadFile("engine/sing-box.exe", "engine");
+        fixture.CreateUnsafeArchive("../outside.txt");
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result);
+        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.True(File.Exists(fixture.RelaunchMarker));
+    }
+
     private sealed class UpdaterFixture : IAsyncDisposable
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), "Hummingbird-tests-" + Guid.NewGuid().ToString("N"));
@@ -129,10 +175,20 @@ public sealed class UpdateServiceTests
             ZipFile.CreateFromDirectory(payload, archive, CompressionLevel.Fastest, includeBaseDirectory: false);
         }
 
+        public void CreateUnsafeArchive(string unsafePath)
+        {
+            using var stream = File.Create(archive);
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
+            var entry = zip.CreateEntry(unsafePath);
+            using var output = new StreamWriter(entry.Open());
+            output.Write("unsafe");
+        }
+
         public string ReadInstalledFile(string relativePath) =>
             File.ReadAllText(Path.Combine(install, relativePath));
 
-        public async Task<int> RunAsync(string? expectedSha256 = null, bool noRelaunch = false)
+        public async Task<int> RunAsync(string? expectedSha256 = null, bool noRelaunch = false,
+            bool simulateImmediateExit = false)
         {
             var script = UpdateService.ReadInstallerScript();
             var command = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
@@ -155,6 +211,7 @@ public sealed class UpdateServiceTests
             start.Environment["HUMMINGBIRD_UPDATE_NO_RELAUNCH"] = noRelaunch ? "1" : "0";
             start.Environment["HUMMINGBIRD_UPDATE_RELAUNCH_MARKER"] = RelaunchMarker;
             start.Environment["HUMMINGBIRD_UPDATE_NO_NOTIFICATION"] = "1";
+            start.Environment["HUMMINGBIRD_UPDATE_TEST_IMMEDIATE_EXIT"] = simulateImmediateExit ? "1" : "0";
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start PowerShell.");
             var standardOutput = process.StandardOutput.ReadToEndAsync();
             var standardError = process.StandardError.ReadToEndAsync();

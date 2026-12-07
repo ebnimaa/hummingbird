@@ -4,6 +4,8 @@ Hummingbird is a Windows x64 client for VLESS and VMess share links. It includes
 
 ## Get started
 
+Hummingbird is currently unsigned. Download it only from the official GitHub release below, verify the published SHA-256 checksum when possible, and do not approve a Windows administrator or SmartScreen prompt for a file from another source.
+
 1. Download the **Windows x64 Bundled** ZIP from the latest release and extract it. The ZIP includes sing-box and Xray.
 2. Open **Hummingbird.exe** and accept the Windows administrator prompt. The bundled build includes the .NET 8 runtime and needs administrator privileges to start the virtual network adapter.
 3. Add your own share link under **Saved profiles**. Select a split mode and apps if needed, then click **Connect**.
@@ -16,7 +18,7 @@ Open **Subscriptions** to import a plain-text or Base64 feed of VLESS and VMess 
 
 [GitHub releases](https://github.com/ebnimaa/hummingbird/releases/latest) · [Download the .NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-Choose **App menu → Check for updates** to compare the installed version with the official GitHub release. Hummingbird downloads the release ZIP into Downloads, verifies its published SHA-256 checksum and exact package size, warns before disconnecting an active tunnel, then installs and restarts automatically. The updater keeps saved profiles in Windows Local AppData and rolls back to the previous installation if replacement fails.
+Choose **App menu → Check for updates** to compare the installed version with the official GitHub release. Hummingbird checks that the ZIP matches the published GitHub file, asks before disconnecting an active tunnel, then installs and restarts automatically. This confirms consistency with the official GitHub release and the repository publishing account; it is not a substitute for a trusted code-signing signature. The updater keeps saved profiles in Windows Local AppData and restores the previous installation if the update fails. For a manual ZIP install, exit the old app before replacing its files; that instruction does not apply to the in-app updater.
 
 For controlled customer distribution, use the [customer beta checklist](docs/CUSTOMER-BETA.md). Current releases are unsigned, so distribute the GitHub release checksum and disclose possible SmartScreen or antivirus reputation warnings.
 

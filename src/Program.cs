@@ -1472,8 +1472,7 @@ internal sealed partial class MainWindow : Form
             InvalidDataException or IOException or System.Text.Json.JsonException)
         {
             ReportConnectionError(L.T("Could not check for updates"),
-                L.T("Could not reach the official GitHub release. Check your connection and try again.") +
-                Environment.NewLine + error.Message);
+                L.T("Could not reach the official GitHub release. Check your connection and try again."));
         }
         finally
         {
@@ -1482,17 +1481,18 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private async Task InstallUpdateAsync(DownloadedUpdate update)
+    private async Task<bool> InstallUpdateAsync(DownloadedUpdate update)
     {
         var hadTunnel = tunnel is not null;
         var disconnected = !hadTunnel || await DisconnectAsync(L.T("Disconnected for update"));
         if (!UpdateInstallGuard.CanInstall(hadTunnel, disconnected))
-            return;
+            return false;
         CancelPendingOperations();
         UpdateService.StartInstaller(update);
         exitRequested = true;
         allowClose = true;
         Close();
+        return true;
     }
 
     private void ChangeLanguage()

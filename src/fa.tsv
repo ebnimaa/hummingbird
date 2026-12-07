@@ -2,10 +2,10 @@ Add profile…	افزودن…
 Add profile	افزودن نمایه
 Welcome to Hummingbird	به هامینگ‌برد خوش آمدید
 Let's get your first connection ready	بیایید اولین اتصال را آماده کنیم
-Add a VLESS or VMess share link from your provider.	پیوند اشتراکی VLESS یا VMess ارائه‌دهنده را اضافه کنید.
-Select your profile and click Connect. Windows administrator access is required for the virtual adapter.	نمایه را انتخاب کرده و اتصال را بزنید. آداپتور مجازی به دسترسی مدیر ویندوز نیاز دارد.
-Optionally add WARP or Proton on Routing for AI sites and Spotify.	در صورت نیاز، WARP یا Proton را در مسیر‌دهی برای سایت‌های هوش مصنوعی و اسپاتیفای اضافه کنید.
-Use the latency test and Engine logs to verify the connection before sharing this setup.	با آزمون تأخیر و گزارش موتور، اتصال را پیش از تحویل این تنظیمات بررسی کنید.
+Add the VLESS or VMess link given to you by your service provider.	پیوند VLESS یا VMessی را که ارائه‌دهندهٔ خدمت به شما داده اضافه کنید.
+Select your profile and click Connect. Approve the Windows administrator prompt only after verifying where you downloaded Hummingbird.	نمایه را انتخاب و اتصال را بزنید. فقط اگر منبع دانلود هامینگ‌برد را تأیید کرده‌اید، درخواست دسترسی مدیر ویندوز را بپذیرید.
+Only enable WARP or Proton if your provider's instructions say to use it for AI sites.	فقط اگر دستور ارائه‌دهنده برای سایت‌های هوش مصنوعی این را خواسته، WARP یا Proton را فعال کنید.
+Run the latency test. If it fails, open Engine logs and copy the error report to your provider.	آزمون تأخیر را اجرا کنید. اگر موفق نبود، گزارش موتور را باز و گزارش خطا را برای ارائه‌دهندهٔ خود کپی کنید.
 Set up later	بعداً تنظیم می‌کنم
 Setup guide	راهنمای راه‌اندازی
 Copy support report	کپی گزارش پشتیبانی
@@ -15,15 +15,18 @@ Could not check for updates	بررسی به‌روزرسانی انجام نشد
 Could not reach the official GitHub release. Check your connection and try again.	دسترسی به انتشار رسمی گیت‌هاب ممکن نبود. اتصال را بررسی و دوباره تلاش کنید.
 Update available	به‌روزرسانی موجود است
 View release	مشاهده انتشار
+Could not open the release page. Visit GitHub Releases in your web browser.	صفحهٔ انتشار باز نشد. صفحهٔ Releases گیت‌هاب را در مرورگر باز کنید.
 Download verified update	دانلود به‌روزرسانی تأییدشده
 Update now	اکنون به‌روزرسانی شود
+Cancel download	لغو دانلود
 Later	بعداً
 Release notes	یادداشت‌های انتشار
 Hummingbird {0} is available	هامینگ‌برد {0} در دسترس است
 Installed version: {0}	نسخهٔ نصب‌شده: {0}
 No release notes were provided.	یادداشت انتشار ارائه نشده است.
 The downloaded ZIP must be checked against the official GitHub SHA-256 file. Hummingbird remains unsigned.	فایل ZIP دانلودشده باید با SHA-256 رسمی گیت‌هاب بررسی شود. هامینگ‌برد همچنان امضا نشده است.
-The update will be verified against the official GitHub SHA-256 file, installed, and relaunched. Hummingbird remains unsigned.	به‌روزرسانی با SHA-256 رسمی گیت‌هاب تأیید، نصب و مجدداً اجرا می‌شود. هامینگ‌برد همچنان امضا نشده است.
+Hummingbird will check that this file is the official download, install it, and reopen automatically. This release is unsigned.	هامینگ‌برد بررسی می‌کند که فایل، دانلود رسمی باشد؛ سپس آن را نصب و برنامه را دوباره باز می‌کند. این نسخه امضا نشده است.
+What's changed (official GitHub notes; these may be in English)	تغییرات (یادداشت رسمی گیت‌هاب؛ ممکن است انگلیسی باشد)
 Downloading and verifying the update…	در حال دانلود و تأیید به‌روزرسانی…
 Downloaded {0:0.0} MB of {1:0.0} MB…	{0:0.0} مگابایت از {1:0.0} مگابایت دانلود شد…
 Checksum verified. The update is ready in your Downloads folder. Exit Hummingbird before replacing the old files.	جمع کنترلی تأیید شد. به‌روزرسانی در پوشهٔ دانلودها آماده است. پیش از جایگزینی فایل‌های قبلی، هامینگ‌برد را ببندید.
@@ -31,13 +34,22 @@ Verified and downloaded	تأیید و دانلود شد
 Update download cancelled.	دانلود به‌روزرسانی لغو شد.
 Installing the update will disconnect the active tunnel and restart Hummingbird. Continue?	نصب به‌روزرسانی، تونل فعال را قطع و هامینگ‌برد را مجدداً راه‌اندازی می‌کند. ادامه می‌دهید؟
 Install update	نصب به‌روزرسانی
-Checksum verified. The update is saved in Downloads; it was not installed.	جمع کنترلی تأیید شد. به‌روزرسانی در پوشهٔ دانلودها ذخیره شد اما نصب نشد.
-Checksum verified. Installing and restarting Hummingbird…	جمع کنترلی تأیید شد. در حال نصب و راه‌اندازی مجدد هامینگ‌برد…
+Safety check complete. The update is saved in Downloads; it was not installed.	بررسی ایمنی کامل شد. به‌روزرسانی در پوشهٔ دانلودها ذخیره شد اما نصب نشد.
+Safety check complete. Installing and restarting Hummingbird…	بررسی ایمنی کامل شد. در حال نصب و باز کردن دوبارهٔ هامینگ‌برد…
+The update was not installed because the tunnel could not be stopped. Try again after disconnecting.	به‌روزرسانی نصب نشد، چون اتصال تونل قطع نشد. پس از قطع اتصال دوباره تلاش کنید.
 The verified update file could not be found.	فایل تأییدشدهٔ به‌روزرسانی پیدا نشد.
 The built-in updater could not be loaded.	به‌روزرسان داخلی بارگذاری نشد.
 Windows PowerShell is required to install updates.	برای نصب به‌روزرسانی به Windows PowerShell نیاز است.
 The updater could not be started.	به‌روزرسان شروع نشد.
 The update archive changed after verification.	بایگانی به‌روزرسانی پس از تأیید تغییر کرده است.
+The download could not be verified. Nothing was installed. Please try again.	دانلود قابل تأیید نبود و چیزی نصب نشد. دوباره تلاش کنید.
+The update download was cancelled or timed out. Nothing was installed.	دانلود به‌روزرسانی لغو یا زمان آن تمام شد و چیزی نصب نشد.
+Hummingbird could not reach the GitHub update. Check your connection and try again.	هامینگ‌برد به به‌روزرسانی گیت‌هاب دسترسی نداشت. اتصال را بررسی و دوباره تلاش کنید.
+The update package is invalid or incomplete. Nothing was installed.	بستهٔ به‌روزرسانی نامعتبر یا ناقص است و چیزی نصب نشد.
+Windows could not save or install the update. Check free space and folder permissions, then try again.	ویندوز نتوانست به‌روزرسانی را ذخیره یا نصب کند. فضای خالی و دسترسی پوشه را بررسی و دوباره تلاش کنید.
+Windows could not access the update files. Check folder permissions and try again.	ویندوز به فایل‌های به‌روزرسانی دسترسی نداشت. مجوز پوشه را بررسی و دوباره تلاش کنید.
+This Windows version does not provide the components needed to install the update.	این نسخهٔ ویندوز ابزار لازم برای نصب به‌روزرسانی را ندارد.
+The update could not be installed. Your current Hummingbird version is still available.	به‌روزرسانی نصب نشد. نسخهٔ فعلی هامینگ‌برد همچنان در دسترس است.
 The update service returned an invalid response.	سرویس به‌روزرسانی پاسخ نامعتبری داد.
 The latest release has an invalid version.	آخرین انتشار نسخهٔ نامعتبر دارد.
 The latest release is missing its verified download assets.	فایل‌های تاییدشدهٔ دانلود در آخرین انتشار وجود ندارند.

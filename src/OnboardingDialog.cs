@@ -57,10 +57,10 @@ internal sealed class OnboardingDialog : Form
         var heading = DashboardTheme.Label(L.T("Let's get your first connection ready"), 18, true);
         heading.Margin = new(0, 0, 0, 14);
         layout.Controls.Add(heading, 0, 0);
-        layout.Controls.Add(Step("1", L.T("Add a VLESS or VMess share link from your provider.")), 0, 1);
-        layout.Controls.Add(Step("2", L.T("Select your profile and click Connect. Windows administrator access is required for the virtual adapter.")), 0, 2);
-        layout.Controls.Add(Step("3", L.T("Optionally add WARP or Proton on Routing for AI sites and Spotify.")), 0, 3);
-        layout.Controls.Add(Step("4", L.T("Use the latency test and Engine logs to verify the connection before sharing this setup.")), 0, 4);
+        layout.Controls.Add(Step("1", L.T("Add the VLESS or VMess link given to you by your service provider.")), 0, 1);
+        layout.Controls.Add(Step("2", L.T("Select your profile and click Connect. Approve the Windows administrator prompt only after verifying where you downloaded Hummingbird.")), 0, 2);
+        layout.Controls.Add(Step("3", L.T("Only enable WARP or Proton if your provider's instructions say to use it for AI sites.")), 0, 3);
+        layout.Controls.Add(Step("4", L.T("Run the latency test. If it fails, open Engine logs and copy the error report to your provider.")), 0, 4);
         layout.Controls.Add(actions, 0, 5);
         Controls.Add(layout);
 

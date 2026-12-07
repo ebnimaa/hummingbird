@@ -13,6 +13,10 @@ if ([string]::IsNullOrWhiteSpace($Archive) -or [string]::IsNullOrWhiteSpace($Ins
 }
 $install = [IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\', '/')
 $parent = [IO.Path]::GetDirectoryName($install)
+if ([string]::IsNullOrWhiteSpace($parent) -or
+    $install.Equals([IO.Path]::GetPathRoot($install).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'The Hummingbird installation directory is unsafe for replacement.'
+}
 $token = [guid]::NewGuid().ToString('N')
 $stage = Join-Path $parent ("Hummingbird-update-" + $token)
 $backup = Join-Path $parent ("Hummingbird-backup-" + $token)
@@ -29,20 +33,55 @@ try {
     }
 
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
-    Copy-Item -LiteralPath $Archive -Destination $verifiedArchive
-    $archiveStream = [IO.File]::OpenRead($verifiedArchive)
+    $sourceStream = [IO.File]::Open($Archive, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    $archiveStream = [IO.File]::Open($verifiedArchive, [IO.FileMode]::CreateNew,
+        [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     $sha256 = [Security.Cryptography.SHA256]::Create()
     try {
+        $sourceStream.CopyTo($archiveStream)
+        $sourceStream.Dispose()
+        $sourceStream = $null
+        $archiveStream.Flush($true)
+        $archiveStream.Position = 0
         $actualHash = [BitConverter]::ToString($sha256.ComputeHash($archiveStream)).Replace('-', '')
+        if (!$ExpectedSha256.Equals($actualHash, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "The update archive changed after verification."
+        }
+        $archiveStream.Position = 0
+        Add-Type -AssemblyName System.IO.Compression
+        $zip = [IO.Compression.ZipArchive]::new($archiveStream, [IO.Compression.ZipArchiveMode]::Read, $true)
+        try {
+            $stagePrefix = $stage.TrimEnd('\') + '\'
+            foreach ($entry in $zip.Entries) {
+                $destination = [IO.Path]::GetFullPath((Join-Path $stage $entry.FullName))
+                if (!$destination.StartsWith($stagePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "The update archive contains an unsafe path."
+                }
+                if ([string]::IsNullOrEmpty($entry.Name)) {
+                    [IO.Directory]::CreateDirectory($destination) | Out-Null
+                    continue
+                }
+                [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+                $entryStream = $entry.Open()
+                $destinationStream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew,
+                    [IO.FileAccess]::Write, [IO.FileShare]::None)
+                try {
+                    $entryStream.CopyTo($destinationStream)
+                } finally {
+                    $destinationStream.Dispose()
+                    $entryStream.Dispose()
+                }
+            }
+        } finally {
+            $zip.Dispose()
+        }
     } finally {
         $sha256.Dispose()
         $archiveStream.Dispose()
+        if ($sourceStream) {
+            $sourceStream.Dispose()
+        }
     }
-    if (!$ExpectedSha256.Equals($actualHash, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "The update archive changed after verification."
-    }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($verifiedArchive, $stage)
     if (!(Test-Path -LiteralPath (Join-Path $stage 'Hummingbird.exe') -PathType Leaf)) {
         throw "The verified update does not contain Hummingbird.exe."
     }
@@ -54,20 +93,41 @@ try {
     $oldMoved = $true
     Move-Item -LiteralPath $stage -Destination $install
     $newInstalled = $true
-    if (!$NoRelaunch) {
-        Start-Process -FilePath (Join-Path $install 'Hummingbird.exe') -WorkingDirectory $install
+    if ($env:HUMMINGBIRD_UPDATE_TEST_IMMEDIATE_EXIT -eq '1') {
+        throw "Simulated Hummingbird startup failure."
     }
-    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+    if (!$NoRelaunch) {
+        $updatedProcess = Start-Process -FilePath (Join-Path $install 'Hummingbird.exe') `
+            -WorkingDirectory $install -PassThru
+        if ($updatedProcess.WaitForExit(10000)) {
+            throw "Hummingbird exited immediately after the update."
+        }
+    }
+    if (Test-Path -LiteralPath $backup) {
+        Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+    }
 } catch {
     $failure = $_.Exception.Message
+    $restored = !$oldMoved
     if ($newInstalled -and (Test-Path -LiteralPath $install)) {
-        Move-Item -LiteralPath $install -Destination $failed -Force
+        try {
+            Move-Item -LiteralPath $install -Destination $failed -Force
+        } catch {
+            $failure += " Could not preserve the failed installation: $($_.Exception.Message)"
+        }
     }
     if ($oldMoved -and (Test-Path -LiteralPath $backup)) {
-        Move-Item -LiteralPath $backup -Destination $install -Force
+        try {
+            Move-Item -LiteralPath $backup -Destination $install -Force
+            $restored = $true
+        } catch {
+            $failure += " Restore failed: $($_.Exception.Message)"
+            $restored = $false
+        }
     }
     $oldExecutable = Join-Path $install 'Hummingbird.exe'
-    if (Test-Path -LiteralPath $oldExecutable) {
+    $originalStillRunning = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if (!$originalStillRunning -and $restored -and (Test-Path -LiteralPath $oldExecutable)) {
         if (![string]::IsNullOrWhiteSpace($RelaunchMarker)) {
             "relaunched" | Set-Content -LiteralPath $RelaunchMarker -Encoding ASCII
         } elseif (!$NoRelaunch) {
@@ -79,7 +139,11 @@ try {
         try {
             Add-Type -AssemblyName System.Windows.Forms
             [Windows.Forms.MessageBox]::Show(
-                "Hummingbird could not be updated and has been restored. Details: $failure",
+                $(if ($restored) {
+                    "Hummingbird could not be updated and has been restored. Details: $failure"
+                } else {
+                    "Hummingbird could not be updated or restored. Keep this folder and contact support. Details: $failure"
+                }),
                 'Hummingbird update failed',
                 [Windows.Forms.MessageBoxButtons]::OK,
                 [Windows.Forms.MessageBoxIcon]::Warning) | Out-Null
