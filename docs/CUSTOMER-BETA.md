@@ -1,6 +1,6 @@
 # Customer beta checklist
 
-Hummingbird v1.4.6 and later customer beta builds are currently unsigned. Do not describe the executable as signed or imply that Microsoft/Windows has verified it. SmartScreen or antivirus reputation warnings can therefore appear even when the SHA-256 checksum matches the GitHub release.
+Hummingbird v1.4.7 and later customer beta builds are currently unsigned. Do not describe the executable as signed or imply that Microsoft/Windows has verified it. SmartScreen or antivirus reputation warnings can therefore appear even when the SHA-256 checksum matches the GitHub release.
 
 ## Before sending a build
 
@@ -28,7 +28,7 @@ Tell customers that:
 Trusted signing requires an approved signing provider and an external signing identity. If signing becomes available later, integrate it before ZIP creation, then run:
 
 ```powershell
-pwsh -File Verify-Release.ps1 -Directory portable -ExpectedVersion 1.4.6 -RequireSignature
+pwsh -File Verify-Release.ps1 -Directory portable -ExpectedVersion 1.4.7 -RequireSignature
 ```
 
 Do not enable signature enforcement until the signer and its release approval policy are configured. A failed signer application is not evidence that an executable is safe or signed.

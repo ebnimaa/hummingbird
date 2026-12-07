@@ -1,16 +1,15 @@
-param(
-    [Parameter(Mandatory)]
-    [string]$Archive,
-    [Parameter(Mandatory)]
-    [string]$InstallDirectory,
-    [Parameter(Mandatory)]
-    [string]$ExpectedSha256,
-    [Parameter(Mandatory)]
-    [int]$ProcessId,
-    [switch]$NoRelaunch
-)
+param()
 
 $ErrorActionPreference = 'Stop'
+$Archive = $env:HUMMINGBIRD_UPDATE_ARCHIVE
+$InstallDirectory = $env:HUMMINGBIRD_UPDATE_INSTALL
+$ExpectedSha256 = $env:HUMMINGBIRD_UPDATE_SHA256
+$ProcessId = [int]::Parse($env:HUMMINGBIRD_UPDATE_PID, [Globalization.CultureInfo]::InvariantCulture)
+$NoRelaunch = $env:HUMMINGBIRD_UPDATE_NO_RELAUNCH -eq '1'
+if ([string]::IsNullOrWhiteSpace($Archive) -or [string]::IsNullOrWhiteSpace($InstallDirectory) -or
+    $ExpectedSha256 -notmatch '^[0-9a-fA-F]{64}$') {
+    throw 'Required update parameters are missing.'
+}
 $install = [IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\', '/')
 $parent = [IO.Path]::GetDirectoryName($install)
 $token = [guid]::NewGuid().ToString('N')
@@ -57,12 +56,28 @@ try {
     }
     if ($oldMoved -and (Test-Path -LiteralPath $backup)) {
         Move-Item -LiteralPath $backup -Destination $install -Force
-        $oldExecutable = Join-Path $install 'Hummingbird.exe'
-        if (!$NoRelaunch -and (Test-Path -LiteralPath $oldExecutable)) {
+    }
+    $oldExecutable = Join-Path $install 'Hummingbird.exe'
+    if (!$NoRelaunch -and (Test-Path -LiteralPath $oldExecutable)) {
+        if ($env:HUMMINGBIRD_UPDATE_RELAUNCH_MARKER) {
+            "relaunched" | Set-Content -LiteralPath $env:HUMMINGBIRD_UPDATE_RELAUNCH_MARKER -Encoding ASCII
+        } else {
             Start-Process -FilePath $oldExecutable -WorkingDirectory $install
         }
     }
     "Update failed: $failure" | Set-Content -LiteralPath $log -Encoding UTF8
+    if (!$NoRelaunch -and $env:HUMMINGBIRD_UPDATE_NO_NOTIFICATION -ne '1') {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [Windows.Forms.MessageBox]::Show(
+                "Hummingbird could not be updated and has been restored. Details: $failure",
+                'Hummingbird update failed',
+                [Windows.Forms.MessageBoxButtons]::OK,
+                [Windows.Forms.MessageBoxIcon]::Warning) | Out-Null
+        } catch {
+            # Relaunch and the log preserve recovery if the notification API is unavailable.
+        }
+    }
     throw
 } finally {
     if (Test-Path -LiteralPath $stage) {

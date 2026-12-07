@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace LinkTunnel;
@@ -121,36 +122,43 @@ internal static class UpdateService
     {
         if (!File.Exists(update.Path))
             throw new FileNotFoundException(L.T("The verified update file could not be found."), update.Path);
-        var tempDirectory = Path.Combine(Path.GetTempPath(),
-            "Hummingbird-update-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDirectory);
-        var script = Path.Combine(tempDirectory, "Update-Installation.ps1");
-        using (var resource = typeof(UpdateService).Assembly.GetManifestResourceStream(
-            "Hummingbird.Update-Installation.ps1") ??
-            throw new InvalidOperationException(L.T("The built-in updater could not be loaded.")))
-        using (var output = new FileStream(script, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            resource.CopyTo(output);
+        var command = ReadInstallerScript();
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
 
         var powershell = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
         if (!File.Exists(powershell))
             throw new PlatformNotSupportedException(L.T("Windows PowerShell is required to install updates."));
-        if (Process.Start(new ProcessStartInfo(powershell)
+        var start = new ProcessStartInfo(powershell)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             ArgumentList =
             {
                 "-NoProfile",
+                "-NoLogo",
+                "-NonInteractive",
                 "-ExecutionPolicy", "Bypass",
-                "-File", script,
-                "-Archive", update.Path,
-                "-ExpectedSha256", update.Sha256,
-                "-InstallDirectory", AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar),
-                "-ProcessId", Environment.ProcessId.ToString()
+                "-EncodedCommand", encoded
             }
-        }) is null)
+        };
+        start.Environment["HUMMINGBIRD_UPDATE_ARCHIVE"] = update.Path;
+        start.Environment["HUMMINGBIRD_UPDATE_SHA256"] = update.Sha256;
+        start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] =
+            AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        start.Environment["HUMMINGBIRD_UPDATE_PID"] = Environment.ProcessId.ToString(
+            System.Globalization.CultureInfo.InvariantCulture);
+        if (Process.Start(start) is null)
             throw new InvalidOperationException(L.T("The updater could not be started."));
+    }
+
+    internal static string ReadInstallerScript()
+    {
+        using var resource = typeof(UpdateService).Assembly.GetManifestResourceStream(
+            "Hummingbird.Update-Installation.ps1") ??
+            throw new InvalidOperationException(L.T("The built-in updater could not be loaded."));
+        using var reader = new StreamReader(resource, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     internal static bool TryParseChecksum(string text, string expectedFile, out string checksum)

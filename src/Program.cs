@@ -1160,7 +1160,7 @@ internal sealed partial class MainWindow : Form
         }
     }
 
-    private async Task DisconnectAsync(string result)
+    private async Task<bool> DisconnectAsync(string result)
     {
         busy = true;
         probe?.Cancel();
@@ -1173,19 +1173,22 @@ internal sealed partial class MainWindow : Form
         currentStatusText = L.T("Stopping…");
         RefreshControls();
         var active = tunnel;
-        tunnel = null;
         trafficMonitor.Reset();
         traffic.Reset(connected: false);
         try
         {
             if (active is not null)
                 await active.DisposeAsync();
+            tunnel = null;
             currentStatusText = result;
+            return true;
         }
         catch (Exception e)
         {
+            tunnel = active;
             currentStatusText = L.T("Disconnect reported an error");
             ReportConnectionError(L.T("Could not disconnect"), e.Message);
+            return false;
         }
         finally
         {
@@ -1481,8 +1484,10 @@ internal sealed partial class MainWindow : Form
 
     private async Task InstallUpdateAsync(DownloadedUpdate update)
     {
-        if (tunnel is not null)
-            await DisconnectAsync(L.T("Disconnected for update"));
+        var hadTunnel = tunnel is not null;
+        var disconnected = !hadTunnel || await DisconnectAsync(L.T("Disconnected for update"));
+        if (!UpdateInstallGuard.CanInstall(hadTunnel, disconnected))
+            return;
         CancelPendingOperations();
         UpdateService.StartInstaller(update);
         exitRequested = true;

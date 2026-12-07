@@ -1,3 +1,8 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
 namespace LinkTunnel.Tests;
 
 public sealed class UpdateServiceTests
@@ -37,5 +42,133 @@ public sealed class UpdateServiceTests
 
         Assert.False(UpdateService.TryParseChecksum(
             text, "Hummingbird-v1.4.4-Windows-x64-Bundled.zip", out _));
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, true)]
+    public void UpdateRequiresSuccessfulTeardownWhenTunnelWasActive(
+        bool hadTunnel, bool disconnected, bool expected) =>
+        Assert.Equal(expected, UpdateInstallGuard.CanInstall(hadTunnel, disconnected));
+
+    [Fact]
+    public async Task UpdaterRejectsMissingEngineWithoutReplacingInstallationAndRequestsRelaunch()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.CreateArchive();
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result);
+        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.True(File.Exists(fixture.RelaunchMarker));
+    }
+
+    [Fact]
+    public async Task UpdaterRejectsArchiveChangedAfterVerification()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddPayloadFile("engine/sing-box.exe", "engine");
+        fixture.CreateArchive();
+
+        var result = await fixture.RunAsync(expectedSha256: new('0', 64));
+
+        Assert.NotEqual(0, result);
+        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.True(File.Exists(fixture.RelaunchMarker));
+    }
+
+    [Fact]
+    public async Task UpdaterReplacesValidatedInstallation()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddPayloadFile("engine/sing-box.exe", "engine");
+        fixture.CreateArchive();
+
+        var result = await fixture.RunAsync(noRelaunch: true);
+
+        Assert.Equal(0, result);
+        Assert.Equal("new", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.Equal("engine", fixture.ReadInstalledFile("engine/sing-box.exe"));
+    }
+
+    private sealed class UpdaterFixture : IAsyncDisposable
+    {
+        private readonly string root = Path.Combine(Path.GetTempPath(), "Hummingbird-tests-" + Guid.NewGuid().ToString("N"));
+        private readonly string payload;
+        private readonly string install;
+        private readonly string archive;
+
+        public string RelaunchMarker { get; }
+
+        public UpdaterFixture()
+        {
+            payload = Path.Combine(root, "payload");
+            install = Path.Combine(root, "install");
+            archive = Path.Combine(root, "update.zip");
+            RelaunchMarker = Path.Combine(root, "relaunched.txt");
+            Directory.CreateDirectory(payload);
+            Directory.CreateDirectory(install);
+        }
+
+        public void AddOldFile(string relativePath, string content) =>
+            Write(Path.Combine(install, relativePath), content);
+
+        public void AddPayloadFile(string relativePath, string content) =>
+            Write(Path.Combine(payload, relativePath), content);
+
+        public void CreateArchive()
+        {
+            ZipFile.CreateFromDirectory(payload, archive, CompressionLevel.Fastest, includeBaseDirectory: false);
+        }
+
+        public string ReadInstalledFile(string relativePath) =>
+            File.ReadAllText(Path.Combine(install, relativePath));
+
+        public async Task<int> RunAsync(string? expectedSha256 = null, bool noRelaunch = false)
+        {
+            var script = UpdateService.ReadInstallerScript();
+            var command = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+            var powershell = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                @"WindowsPowerShell\v1.0\powershell.exe");
+            var start = new ProcessStartInfo(powershell)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", command }
+            };
+            start.Environment["HUMMINGBIRD_UPDATE_ARCHIVE"] = archive;
+            start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] = install;
+            start.Environment["HUMMINGBIRD_UPDATE_SHA256"] = expectedSha256 ??
+                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive)));
+            start.Environment["HUMMINGBIRD_UPDATE_PID"] = int.MaxValue.ToString();
+            start.Environment["HUMMINGBIRD_UPDATE_NO_RELAUNCH"] = noRelaunch ? "1" : "0";
+            start.Environment["HUMMINGBIRD_UPDATE_RELAUNCH_MARKER"] = RelaunchMarker;
+            start.Environment["HUMMINGBIRD_UPDATE_NO_NOTIFICATION"] = "1";
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start PowerShell.");
+            await process.WaitForExitAsync();
+            return process.ExitCode;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+            return ValueTask.CompletedTask;
+        }
+
+        private static void Write(string path, string content)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+        }
     }
 }
