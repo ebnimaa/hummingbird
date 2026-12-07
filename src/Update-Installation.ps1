@@ -30,11 +30,19 @@ try {
 
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     Copy-Item -LiteralPath $Archive -Destination $verifiedArchive
-    $actualHash = (Get-FileHash -LiteralPath $verifiedArchive -Algorithm SHA256).Hash
+    $archiveStream = [IO.File]::OpenRead($verifiedArchive)
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $actualHash = [BitConverter]::ToString($sha256.ComputeHash($archiveStream)).Replace('-', '')
+    } finally {
+        $sha256.Dispose()
+        $archiveStream.Dispose()
+    }
     if (!$ExpectedSha256.Equals($actualHash, [StringComparison]::OrdinalIgnoreCase)) {
         throw "The update archive changed after verification."
     }
-    Expand-Archive -LiteralPath $verifiedArchive -DestinationPath $stage -Force
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($verifiedArchive, $stage)
     if (!(Test-Path -LiteralPath (Join-Path $stage 'Hummingbird.exe') -PathType Leaf)) {
         throw "The verified update does not contain Hummingbird.exe."
     }
