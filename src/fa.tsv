@@ -40,6 +40,7 @@ The update was not installed because the tunnel could not be stopped. Try again 
 Hummingbird cannot update from a drive root directory.	هامینگ‌برد نمی‌تواند از پوشهٔ اصلی درایو به‌روزرسانی شود.
 Update failed	به‌روزرسانی انجام نشد
 The update did not finish, so Hummingbird restored the previous version. If the problem repeats, copy this support report.	به‌روزرسانی کامل نشد، پس هامینگ‌برد نسخهٔ قبلی را برگرداند. اگر مشکل تکرار شد، این گزارش پشتیبانی را کپی کنید.
+The update failed and the previous version could not be fully restored. Contact support before retrying. Recovery folders were left beside Hummingbird.	به‌روزرسانی ناموفق بود و نسخهٔ قبلی به‌طور کامل برنگشت. پیش از تلاش دوباره با پشتیبانی تماس بگیرید. پوشه‌های بازیابی کنار هامینگ‌برد باقی مانده‌اند.
 The verified update file could not be found.	فایل تأییدشدهٔ به‌روزرسانی پیدا نشد.
 The built-in updater could not be loaded.	به‌روزرسان داخلی بارگذاری نشد.
 Windows PowerShell is required to install updates.	برای نصب به‌روزرسانی به Windows PowerShell نیاز است.

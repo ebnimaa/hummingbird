@@ -22,6 +22,12 @@ public sealed class UpdateServiceTests
         Assert.DoesNotContain("0x", message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("Update failed: Restore failed: access denied", "could not be fully restored")]
+    [InlineData("Update failed: package did not start", "restored the previous version")]
+    public void RecoveryMessageDoesNotClaimSuccessAfterRestoreFailure(string log, string expected) =>
+        Assert.Contains(expected, UpdateRecoveryText.For(log), StringComparison.OrdinalIgnoreCase);
+
     [Fact]
     public void InstallDirectoryIsCanonicalAndRejectsDriveRoot()
     {

@@ -16,3 +16,12 @@ internal static class UpdateErrorMessage
         _ => L.T("The update could not be installed. Your current Hummingbird version is still available.")
     };
 }
+
+internal static class UpdateRecoveryText
+{
+    public static string For(string? log) =>
+        log?.Contains("Restore failed", StringComparison.OrdinalIgnoreCase) == true ||
+        log?.Contains("Could not preserve the failed installation", StringComparison.OrdinalIgnoreCase) == true
+            ? L.T("The update failed and the previous version could not be fully restored. Contact support before retrying. Recovery folders were left beside Hummingbird.")
+            : L.T("The update did not finish, so Hummingbird restored the previous version. If the problem repeats, copy this support report.");
+}

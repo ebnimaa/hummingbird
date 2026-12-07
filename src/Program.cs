@@ -1470,10 +1470,11 @@ internal sealed partial class MainWindow : Form
 
     private void OfferUpdateRecovery()
     {
-        if (Program.TakeUpdateRecoveryMessage() is null)
+        var log = Program.TakeUpdateRecoveryMessage();
+        if (log is null)
             return;
         ReportConnectionError(L.T("Update failed"),
-            L.T("The update did not finish, so Hummingbird restored the previous version. If the problem repeats, copy this support report."));
+            UpdateRecoveryText.For(log));
     }
 
     private void ShowOnboarding(bool force)
