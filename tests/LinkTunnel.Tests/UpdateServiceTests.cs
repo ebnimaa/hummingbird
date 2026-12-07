@@ -143,6 +143,8 @@ public sealed class UpdateServiceTests
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
                 ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", command }
             };
             start.Environment["HUMMINGBIRD_UPDATE_ARCHIVE"] = archive;
@@ -154,7 +156,14 @@ public sealed class UpdateServiceTests
             start.Environment["HUMMINGBIRD_UPDATE_RELAUNCH_MARKER"] = RelaunchMarker;
             start.Environment["HUMMINGBIRD_UPDATE_NO_NOTIFICATION"] = "1";
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start PowerShell.");
+            var standardOutput = process.StandardOutput.ReadToEndAsync();
+            var standardError = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
+            if (process.ExitCode != 0 && !File.Exists(RelaunchMarker) && noRelaunch)
+            {
+                throw new Xunit.Sdk.XunitException(
+                    $"Updater failed ({process.ExitCode}). Output: {await standardOutput}\nError: {await standardError}");
+            }
             return process.ExitCode;
         }
 

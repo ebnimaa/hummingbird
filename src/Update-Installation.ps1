@@ -5,7 +5,8 @@ $Archive = $env:HUMMINGBIRD_UPDATE_ARCHIVE
 $InstallDirectory = $env:HUMMINGBIRD_UPDATE_INSTALL
 $ExpectedSha256 = $env:HUMMINGBIRD_UPDATE_SHA256
 $ProcessId = [int]::Parse($env:HUMMINGBIRD_UPDATE_PID, [Globalization.CultureInfo]::InvariantCulture)
-$NoRelaunch = $env:HUMMINGBIRD_UPDATE_NO_RELAUNCH -eq '1'
+$RelaunchMarker = $env:HUMMINGBIRD_UPDATE_RELAUNCH_MARKER
+$NoRelaunch = $env:HUMMINGBIRD_UPDATE_NO_RELAUNCH -eq '1' -or ![string]::IsNullOrWhiteSpace($RelaunchMarker)
 if ([string]::IsNullOrWhiteSpace($Archive) -or [string]::IsNullOrWhiteSpace($InstallDirectory) -or
     $ExpectedSha256 -notmatch '^[0-9a-fA-F]{64}$') {
     throw 'Required update parameters are missing.'
@@ -58,10 +59,10 @@ try {
         Move-Item -LiteralPath $backup -Destination $install -Force
     }
     $oldExecutable = Join-Path $install 'Hummingbird.exe'
-    if (!$NoRelaunch -and (Test-Path -LiteralPath $oldExecutable)) {
-        if ($env:HUMMINGBIRD_UPDATE_RELAUNCH_MARKER) {
-            "relaunched" | Set-Content -LiteralPath $env:HUMMINGBIRD_UPDATE_RELAUNCH_MARKER -Encoding ASCII
-        } else {
+    if (Test-Path -LiteralPath $oldExecutable) {
+        if (![string]::IsNullOrWhiteSpace($RelaunchMarker)) {
+            "relaunched" | Set-Content -LiteralPath $RelaunchMarker -Encoding ASCII
+        } elseif (!$NoRelaunch) {
             Start-Process -FilePath $oldExecutable -WorkingDirectory $install
         }
     }
