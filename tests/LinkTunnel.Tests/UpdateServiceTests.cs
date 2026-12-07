@@ -22,6 +22,16 @@ public sealed class UpdateServiceTests
         Assert.DoesNotContain("0x", message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void InstallDirectoryIsCanonicalAndRejectsDriveRoot()
+    {
+        var root = Path.GetPathRoot(Environment.SystemDirectory)!;
+
+        Assert.Equal(Path.GetFullPath(Path.GetTempPath()), UpdateService.CanonicalInstallDirectory(
+            Path.Combine(Path.GetTempPath(), ".")));
+        Assert.Throws<InvalidOperationException>(() => UpdateService.CanonicalInstallDirectory(root));
+    }
+
     [Theory]
     [InlineData("v1.4.4", 1, 4, 4)]
     [InlineData("1.5.0", 1, 5, 0)]
@@ -71,46 +81,46 @@ public sealed class UpdateServiceTests
     public async Task UpdaterRejectsMissingEngineWithoutReplacingInstallationAndRequestsRelaunch()
     {
         await using var fixture = new UpdaterFixture();
-        fixture.AddOldFile("Hummingbird.exe", "old");
-        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddOldHost("old");
+        fixture.AddPayloadHost("ready");
         fixture.CreateArchive();
 
         var result = await fixture.RunAsync();
 
         Assert.NotEqual(0, result);
-        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
-        Assert.True(File.Exists(fixture.RelaunchMarker));
+        Assert.Equal("old", fixture.ReadInstalledFile("update-test-mode.txt"));
+        Assert.Equal("recovered-with-log", File.ReadAllText(fixture.RelaunchMarker));
     }
 
     [Fact]
     public async Task UpdaterRejectsArchiveChangedAfterVerification()
     {
         await using var fixture = new UpdaterFixture();
-        fixture.AddOldFile("Hummingbird.exe", "old");
-        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddOldHost("old");
+        fixture.AddPayloadHost("ready");
         fixture.AddPayloadFile("engine/sing-box.exe", "engine");
         fixture.CreateArchive();
 
         var result = await fixture.RunAsync(expectedSha256: new('0', 64));
 
         Assert.NotEqual(0, result);
-        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
-        Assert.True(File.Exists(fixture.RelaunchMarker));
+        Assert.Equal("old", fixture.ReadInstalledFile("update-test-mode.txt"));
+        Assert.Equal("recovered-with-log", File.ReadAllText(fixture.RelaunchMarker));
     }
 
     [Fact]
     public async Task UpdaterReplacesValidatedInstallation()
     {
         await using var fixture = new UpdaterFixture();
-        fixture.AddOldFile("Hummingbird.exe", "old");
-        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddOldHost("old");
+        fixture.AddPayloadHost("ready");
         fixture.AddPayloadFile("engine/sing-box.exe", "engine");
         fixture.CreateArchive();
 
-        var result = await fixture.RunAsync(noRelaunch: true);
+        var result = await fixture.RunAsync();
 
         Assert.Equal(0, result);
-        Assert.Equal("new", fixture.ReadInstalledFile("Hummingbird.exe"));
+        Assert.Equal("ready", fixture.ReadInstalledFile("update-test-mode.txt"));
         Assert.Equal("engine", fixture.ReadInstalledFile("engine/sing-box.exe"));
     }
 
@@ -118,31 +128,47 @@ public sealed class UpdateServiceTests
     public async Task UpdaterRestoresPreviousInstallationWhenNewAppExitsImmediately()
     {
         await using var fixture = new UpdaterFixture();
-        fixture.AddOldFile("Hummingbird.exe", "old");
-        fixture.AddPayloadFile("Hummingbird.exe", "new");
+        fixture.AddOldHost("old");
+        fixture.AddPayloadHost("exit");
         fixture.AddPayloadFile("engine/sing-box.exe", "engine");
         fixture.CreateArchive();
 
-        var result = await fixture.RunAsync(simulateImmediateExit: true);
+        var result = await fixture.RunAsync();
 
         Assert.NotEqual(0, result);
-        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
-        Assert.True(File.Exists(fixture.RelaunchMarker));
+        Assert.Equal("old", fixture.ReadInstalledFile("update-test-mode.txt"));
+        Assert.Equal("recovered-with-log", File.ReadAllText(fixture.RelaunchMarker));
+    }
+
+    [Fact]
+    public async Task UpdaterTerminatesAppThatNeverSignalsReadinessAndRestoresPreviousInstallation()
+    {
+        await using var fixture = new UpdaterFixture();
+        fixture.AddOldHost("old");
+        fixture.AddPayloadHost("hang");
+        fixture.AddPayloadFile("engine/sing-box.exe", "engine");
+        fixture.CreateArchive();
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result);
+        Assert.Equal("old", fixture.ReadInstalledFile("update-test-mode.txt"));
+        Assert.Equal("recovered-with-log", File.ReadAllText(fixture.RelaunchMarker));
     }
 
     [Fact]
     public async Task UpdaterRejectsUnsafeArchivePaths()
     {
         await using var fixture = new UpdaterFixture();
-        fixture.AddOldFile("Hummingbird.exe", "old");
+        fixture.AddOldHost("old");
         fixture.AddPayloadFile("engine/sing-box.exe", "engine");
         fixture.CreateUnsafeArchive("../outside.txt");
 
         var result = await fixture.RunAsync();
 
         Assert.NotEqual(0, result);
-        Assert.Equal("old", fixture.ReadInstalledFile("Hummingbird.exe"));
-        Assert.True(File.Exists(fixture.RelaunchMarker));
+        Assert.Equal("old", fixture.ReadInstalledFile("update-test-mode.txt"));
+        Assert.Equal("recovered-with-log", File.ReadAllText(fixture.RelaunchMarker));
     }
 
     private sealed class UpdaterFixture : IAsyncDisposable
@@ -151,6 +177,8 @@ public sealed class UpdateServiceTests
         private readonly string payload;
         private readonly string install;
         private readonly string archive;
+        private readonly string testRelaunchMarker;
+        private int? updatedProcessId;
 
         public string RelaunchMarker { get; }
 
@@ -160,6 +188,7 @@ public sealed class UpdateServiceTests
             install = Path.Combine(root, "install");
             archive = Path.Combine(root, "update.zip");
             RelaunchMarker = Path.Combine(root, "relaunched.txt");
+            testRelaunchMarker = Path.Combine(root, "updated.pid");
             Directory.CreateDirectory(payload);
             Directory.CreateDirectory(install);
         }
@@ -169,6 +198,18 @@ public sealed class UpdateServiceTests
 
         public void AddPayloadFile(string relativePath, string content) =>
             Write(Path.Combine(payload, relativePath), content);
+
+        public void AddOldHost(string mode)
+        {
+            CopyHost(install);
+            Write(Path.Combine(install, "update-test-mode.txt"), mode);
+        }
+
+        public void AddPayloadHost(string mode)
+        {
+            CopyHost(payload);
+            Write(Path.Combine(payload, "update-test-mode.txt"), mode);
+        }
 
         public void CreateArchive()
         {
@@ -187,8 +228,7 @@ public sealed class UpdateServiceTests
         public string ReadInstalledFile(string relativePath) =>
             File.ReadAllText(Path.Combine(install, relativePath));
 
-        public async Task<int> RunAsync(string? expectedSha256 = null, bool noRelaunch = false,
-            bool simulateImmediateExit = false)
+        public async Task<int> RunAsync(string? expectedSha256 = null)
         {
             var script = UpdateService.ReadInstallerScript();
             var command = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
@@ -208,15 +248,27 @@ public sealed class UpdateServiceTests
             start.Environment["HUMMINGBIRD_UPDATE_SHA256"] = expectedSha256 ??
                 Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive)));
             start.Environment["HUMMINGBIRD_UPDATE_PID"] = int.MaxValue.ToString();
-            start.Environment["HUMMINGBIRD_UPDATE_NO_RELAUNCH"] = noRelaunch ? "1" : "0";
-            start.Environment["HUMMINGBIRD_UPDATE_RELAUNCH_MARKER"] = RelaunchMarker;
-            start.Environment["HUMMINGBIRD_UPDATE_NO_NOTIFICATION"] = "1";
-            start.Environment["HUMMINGBIRD_UPDATE_TEST_IMMEDIATE_EXIT"] = simulateImmediateExit ? "1" : "0";
+            start.Environment["HUMMINGBIRD_TEST_RELAUNCH_MARKER"] = RelaunchMarker;
+            start.Environment["HUMMINGBIRD_TEST_PID_FILE"] = testRelaunchMarker;
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start PowerShell.");
             var standardOutput = process.StandardOutput.ReadToEndAsync();
             var standardError = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
-            if (process.ExitCode != 0 && noRelaunch)
+            var processFileDeadline = DateTime.UtcNow.AddSeconds(2);
+            while (process.ExitCode != 0 && !File.Exists(RelaunchMarker) &&
+                   DateTime.UtcNow < processFileDeadline)
+                await Task.Delay(25);
+            while (!File.Exists(testRelaunchMarker) && DateTime.UtcNow < processFileDeadline)
+                await Task.Delay(25);
+            if (File.Exists(testRelaunchMarker) &&
+                int.TryParse(File.ReadAllText(testRelaunchMarker), out var processId))
+                updatedProcessId = processId;
+            if (process.ExitCode != 0 && File.Exists(RelaunchMarker))
+            {
+                _ = await standardOutput;
+                _ = await standardError;
+            }
+            else if (process.ExitCode != 0)
             {
                 throw new Xunit.Sdk.XunitException(
                     $"Updater failed ({process.ExitCode}). Output: {await standardOutput}\nError: {await standardError}");
@@ -226,8 +278,37 @@ public sealed class UpdateServiceTests
 
         public ValueTask DisposeAsync()
         {
+            if (updatedProcessId is { } id)
+            {
+                try
+                {
+                    using var process = Process.GetProcessById(id);
+                    process.Kill(entireProcessTree: true);
+                    process.WaitForExit();
+                }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+            }
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+            {
+                var deadline = DateTime.UtcNow.AddSeconds(3);
+                while (true)
+                {
+                    try
+                    {
+                        Directory.Delete(root, recursive: true);
+                        break;
+                    }
+                    catch (UnauthorizedAccessException) when (DateTime.UtcNow < deadline)
+                    {
+                        Thread.Sleep(100);
+                    }
+                    catch (IOException) when (DateTime.UtcNow < deadline)
+                    {
+                        Thread.Sleep(100);
+                    }
+                }
+            }
             return ValueTask.CompletedTask;
         }
 
@@ -235,6 +316,13 @@ public sealed class UpdateServiceTests
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, content);
+        }
+
+        private static void CopyHost(string destination)
+        {
+            var host = Path.Combine(AppContext.BaseDirectory, "UpdateTestHost");
+            foreach (var file in Directory.GetFiles(host, "Hummingbird.*"))
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
         }
     }
 }

@@ -6,6 +6,15 @@ namespace LinkTunnel;
 
 internal static class Program
 {
+    internal static string? UpdateRecoveryMessage { get; private set; }
+
+    internal static string? TakeUpdateRecoveryMessage()
+    {
+        var message = UpdateRecoveryMessage;
+        UpdateRecoveryMessage = null;
+        return message;
+    }
+
     [STAThread]
     static void Main()
     {
@@ -28,6 +37,7 @@ internal static class Program
         {
             using var window = new MainWindow();
             _ = window.Handle;
+            SignalUpdateReady();
             var registration = ThreadPool.RegisterWaitForSingleObject(showWindow, (s, e) =>
             {
                 try { window.BeginInvoke(window.OpenWindow); }
@@ -38,6 +48,37 @@ internal static class Program
             if (window.RequestedLanguage is not { } persian)
                 break;
             L.Use(persian);
+        }
+
+    }
+
+    private static void SignalUpdateReady()
+    {
+        var marker = Environment.GetEnvironmentVariable("HUMMINGBIRD_UPDATE_READY_FILE");
+        if (!string.IsNullOrWhiteSpace(marker))
+        {
+            try
+            {
+                var path = Path.GetFullPath(marker);
+                File.WriteAllText(path, "ready");
+                Environment.SetEnvironmentVariable("HUMMINGBIRD_UPDATE_READY_FILE", null);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                or NotSupportedException)
+            {
+            }
+        }
+        var updateLog = Path.Combine(Path.GetTempPath(), "Hummingbird-update.log");
+        try
+        {
+            if (File.Exists(updateLog))
+            {
+                UpdateRecoveryMessage = File.ReadAllText(updateLog);
+                File.Delete(updateLog);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }
@@ -222,6 +263,7 @@ internal sealed partial class MainWindow : Form
 
         LoadProfiles(reportErrors: false);
         Shown += (_, _) => OfferOnboarding();
+        Shown += (_, _) => OfferUpdateRecovery();
         RefreshControls();
         monitor.Start();
     }
@@ -1424,6 +1466,14 @@ internal sealed partial class MainWindow : Form
         if (customConnectTunnel is null && profilesAvailable &&
             OnboardingState.ShouldShow(savedProfiles.Profiles.Length))
             ShowOnboarding(force: false);
+    }
+
+    private void OfferUpdateRecovery()
+    {
+        if (Program.TakeUpdateRecoveryMessage() is null)
+            return;
+        ReportConnectionError(L.T("Update failed"),
+            L.T("The update did not finish, so Hummingbird restored the previous version. If the problem repeats, copy this support report."));
     }
 
     private void ShowOnboarding(bool force)

@@ -50,7 +50,7 @@ public sealed class UiLocalizationTests
             "Update now",
             "Cancel download",
             "The update was not installed because the tunnel could not be stopped. Try again after disconnecting.",
-            "Hummingbird will check that this file is the official download, install it, and reopen automatically. This release is unsigned.",
+            "Hummingbird will verify the file against the checksum published on GitHub, install it, and reopen automatically. This release is unsigned.",
             "The download could not be verified. Nothing was installed. Please try again."
         };
         var assembly = typeof(L).Assembly;

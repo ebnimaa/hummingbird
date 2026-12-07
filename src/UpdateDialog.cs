@@ -47,7 +47,7 @@ internal sealed class UpdateDialog : Form
             L.T("What's changed (official GitHub notes; these may be in English)"),
             9, true, DashboardTheme.Muted);
         notesHeading.Margin = new(12, 10, 0, 2);
-        status.Text = L.T("Hummingbird will check that this file is the official download, install it, and reopen automatically. This release is unsigned.");
+        status.Text = L.T("Hummingbird will verify the file against the checksum published on GitHub, install it, and reopen automatically. This release is unsigned.");
         status.MaximumSize = new(590, 0);
 
         var actions = new FlowLayoutPanel

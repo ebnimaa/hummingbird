@@ -17,5 +17,14 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\LinkTunnel.csproj" />
+    <ProjectReference Include="..\LinkTunnel.UpdateTestHost\LinkTunnel.UpdateTestHost.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <Target Name="CopyUpdateTestHost" AfterTargets="Build">
+    <ItemGroup>
+      <UpdateTestHostFiles Include="..\LinkTunnel.UpdateTestHost\bin\$(Configuration)\net8.0-windows\Hummingbird.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UpdateTestHostFiles)" DestinationFolder="$(OutDir)UpdateTestHost"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

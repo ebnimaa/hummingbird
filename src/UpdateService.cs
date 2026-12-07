@@ -122,6 +122,13 @@ internal static class UpdateService
     {
         if (!File.Exists(update.Path))
             throw new FileNotFoundException(L.T("The verified update file could not be found."), update.Path);
+        try
+        {
+            File.Delete(Path.Combine(Path.GetTempPath(), "Hummingbird-update.log"));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
         var command = ReadInstallerScript();
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
 
@@ -129,10 +136,12 @@ internal static class UpdateService
             Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
         if (!File.Exists(powershell))
             throw new PlatformNotSupportedException(L.T("Windows PowerShell is required to install updates."));
+        var installDirectory = CanonicalInstallDirectory(AppContext.BaseDirectory);
         var start = new ProcessStartInfo(powershell)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(installDirectory)!,
             ArgumentList =
             {
                 "-NoProfile",
@@ -144,12 +153,23 @@ internal static class UpdateService
         };
         start.Environment["HUMMINGBIRD_UPDATE_ARCHIVE"] = update.Path;
         start.Environment["HUMMINGBIRD_UPDATE_SHA256"] = update.Sha256;
-        start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] =
-            AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+        start.Environment["HUMMINGBIRD_UPDATE_INSTALL"] = installDirectory;
         start.Environment["HUMMINGBIRD_UPDATE_PID"] = Environment.ProcessId.ToString(
             System.Globalization.CultureInfo.InvariantCulture);
         if (Process.Start(start) is null)
             throw new InvalidOperationException(L.T("The updater could not be started."));
+    }
+
+    internal static string CanonicalInstallDirectory(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full);
+        if (string.IsNullOrWhiteSpace(root) ||
+            Path.TrimEndingDirectorySeparator(full)
+                .Equals(Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(L.T("Hummingbird cannot update from a drive root directory."));
+        return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+            Path.DirectorySeparatorChar;
     }
 
     internal static string ReadInstallerScript()

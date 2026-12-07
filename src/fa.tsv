@@ -25,7 +25,7 @@ Hummingbird {0} is available	هامینگ‌برد {0} در دسترس است
 Installed version: {0}	نسخهٔ نصب‌شده: {0}
 No release notes were provided.	یادداشت انتشار ارائه نشده است.
 The downloaded ZIP must be checked against the official GitHub SHA-256 file. Hummingbird remains unsigned.	فایل ZIP دانلودشده باید با SHA-256 رسمی گیت‌هاب بررسی شود. هامینگ‌برد همچنان امضا نشده است.
-Hummingbird will check that this file is the official download, install it, and reopen automatically. This release is unsigned.	هامینگ‌برد بررسی می‌کند که فایل، دانلود رسمی باشد؛ سپس آن را نصب و برنامه را دوباره باز می‌کند. این نسخه امضا نشده است.
+Hummingbird will verify the file against the checksum published on GitHub, install it, and reopen automatically. This release is unsigned.	هامینگ‌برد فایل را با جمع کنترلی منتشرشده در گیت‌هاب تطبیق می‌دهد، سپس نصب و برنامه را دوباره باز می‌کند. این نسخه امضا نشده است.
 What's changed (official GitHub notes; these may be in English)	تغییرات (یادداشت رسمی گیت‌هاب؛ ممکن است انگلیسی باشد)
 Downloading and verifying the update…	در حال دانلود و تأیید به‌روزرسانی…
 Downloaded {0:0.0} MB of {1:0.0} MB…	{0:0.0} مگابایت از {1:0.0} مگابایت دانلود شد…
@@ -37,6 +37,9 @@ Install update	نصب به‌روزرسانی
 Safety check complete. The update is saved in Downloads; it was not installed.	بررسی ایمنی کامل شد. به‌روزرسانی در پوشهٔ دانلودها ذخیره شد اما نصب نشد.
 Safety check complete. Installing and restarting Hummingbird…	بررسی ایمنی کامل شد. در حال نصب و باز کردن دوبارهٔ هامینگ‌برد…
 The update was not installed because the tunnel could not be stopped. Try again after disconnecting.	به‌روزرسانی نصب نشد، چون اتصال تونل قطع نشد. پس از قطع اتصال دوباره تلاش کنید.
+Hummingbird cannot update from a drive root directory.	هامینگ‌برد نمی‌تواند از پوشهٔ اصلی درایو به‌روزرسانی شود.
+Update failed	به‌روزرسانی انجام نشد
+The update did not finish, so Hummingbird restored the previous version. If the problem repeats, copy this support report.	به‌روزرسانی کامل نشد، پس هامینگ‌برد نسخهٔ قبلی را برگرداند. اگر مشکل تکرار شد، این گزارش پشتیبانی را کپی کنید.
 The verified update file could not be found.	فایل تأییدشدهٔ به‌روزرسانی پیدا نشد.
 The built-in updater could not be loaded.	به‌روزرسان داخلی بارگذاری نشد.
 Windows PowerShell is required to install updates.	برای نصب به‌روزرسانی به Windows PowerShell نیاز است.
