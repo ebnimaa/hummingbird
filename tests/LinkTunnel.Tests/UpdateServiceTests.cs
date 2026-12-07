@@ -159,7 +159,7 @@ public sealed class UpdateServiceTests
             var standardOutput = process.StandardOutput.ReadToEndAsync();
             var standardError = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
-            if (process.ExitCode != 0 && !File.Exists(RelaunchMarker) && noRelaunch)
+            if (process.ExitCode != 0 && noRelaunch)
             {
                 throw new Xunit.Sdk.XunitException(
                     $"Updater failed ({process.ExitCode}). Output: {await standardOutput}\nError: {await standardError}");
